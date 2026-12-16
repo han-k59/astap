@@ -1,7 +1,7 @@
 object stackmenu1: Tstackmenu1
-  Left = 35
+  Left = 109
   Height = 726
-  Top = 240
+  Top = 228
   Width = 1652
   HorzScrollBar.Page = 300
   HorzScrollBar.Range = 1920
@@ -75,7 +75,7 @@ object stackmenu1: Tstackmenu1
         Hint = 'Stack menu'
         Top = 0
         Width = 1920
-        ActivePage = tab_Pixelmath1
+        ActivePage = lights
         Align = alClient
         AutoSize = True
         Images = ImageList2
@@ -83,7 +83,7 @@ object stackmenu1: Tstackmenu1
         ParentFont = False
         ParentShowHint = False
         ShowHint = True
-        TabIndex = 13
+        TabIndex = 0
         TabOrder = 0
         OnChange = pagecontrol1Change
         OnMouseMove = pagecontrol1MouseMove
@@ -5068,7 +5068,7 @@ object stackmenu1: Tstackmenu1
           ParentFont = False
           OnShow = tab_Pixelmath1Show
           object GroupBox5: TGroupBox
-            Left = 352
+            Left = 360
             Height = 114
             Hint = 'Apply following to current displayed image:'
             Top = 8
@@ -5609,118 +5609,18 @@ object stackmenu1: Tstackmenu1
               Transparent = False
             end
           end
-          object GroupBox1: TGroupBox
-            Left = 792
-            Height = 56
-            Top = 352
-            Width = 376
-            Caption = 'Background colour removal'
-            ClientHeight = 32
-            ClientWidth = 372
-            ParentBackground = False
-            ParentFont = False
-            TabOrder = 2
-            object apply_remove_background_colour1: TButton
-              Left = 249
-              Height = 30
-              Hint = 'This command removes the background colour.'
-              Top = 0
-              Width = 97
-              Caption = 'Apply'
-              ParentFont = False
-              TabOrder = 1
-              OnClick = apply_remove_background_colour1Click
-            end
-            object sigma_decolour1: TComboBox
-              Left = 160
-              Height = 27
-              Hint = 'Standard deviation of background noise. Normal value 2.5 to 3.0. Could influence faint nebula.'
-              Top = 0
-              Width = 60
-              ItemHeight = 19
-              ItemIndex = 5
-              Items.Strings = (
-                '0.3'
-                '0.5'
-                '0.7'
-                '1'
-                '1.5'
-                '2'
-                '3'
-                '3.5'
-                '4'
-              )
-              ParentFont = False
-              TabOrder = 0
-              Text = '2'
-            end
-            object undo_button9: TBitBtn
-              Left = 387
-              Height = 30
-              Hint = 'Undo last action'
-              Top = -1
-              Width = 30
-              Glyph.Data = {
-                36040000424D3604000000000000360000002800000010000000100000000100
-                2000000000000004000000000000000000000000000000000000FF00FF00FF00
-                FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00
-                FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00
-                FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00
-                FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00
-                FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00
-                FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00
-                FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00
-                FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00
-                FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00
-                FF00FF00FF00FF00FF00C0C0C000FF00FF00FF00FF00FF00FF00FF00FF00FF00
-                FF00C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000FF00FF00FF00FF00FF00
-                FF00FF00FF00FF00FF00C0C0C000FF00FF00FF00FF00FF00FF00FF00FF00FF00
-                FF00C0C0C000C0C0C000C0C0C000C0C0C000FF00FF00FF00FF00FF00FF00FF00
-                FF00FF00FF00FF00FF00FF00FF00C0C0C000FF00FF00FF00FF00FF00FF00FF00
-                FF00C0C0C000C0C0C000C0C0C000FF00FF00FF00FF00FF00FF00FF00FF00FF00
-                FF00FF00FF00FF00FF00FF00FF00C0C0C000FF00FF00FF00FF00FF00FF00FF00
-                FF00C0C0C000C0C0C000FF00FF00C0C0C000FF00FF00FF00FF00FF00FF00FF00
-                FF00FF00FF00FF00FF00FF00FF00C0C0C000FF00FF00FF00FF00FF00FF00FF00
-                FF00C0C0C000FF00FF00FF00FF00FF00FF00C0C0C000C0C0C000FF00FF00FF00
-                FF00FF00FF00FF00FF00C0C0C000FF00FF00FF00FF00FF00FF00FF00FF00FF00
-                FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00C0C0C000C0C0
-                C000C0C0C000C0C0C000FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00
-                FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00
-                FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00
-                FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00
-                FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00
-                FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00
-                FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00
-                FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00
-                FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00
-                FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00
-                FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00
-              }
-              ParentFont = False
-              TabOrder = 2
-              OnClick = undo_button2Click
-            end
-            object Label36: TLabel
-              Left = 48
-              Height = 19
-              Top = 2
-              Width = 91
-              Caption = 'Signal below σ:'
-              ParentColor = False
-            end
-          end
           object GroupBox2: TGroupBox
-            Left = 352
+            Left = 360
             Height = 72
             Hint = 'Improves colour of saturated stars'
-            Top = 126
+            Top = 128
             Width = 430
             Caption = 'Global colour smoothing'
             ClientHeight = 48
             ClientWidth = 426
             ParentBackground = False
             ParentFont = False
-            TabOrder = 3
+            TabOrder = 2
             object smart_colour_smooth_button1: TButton
               Left = 216
               Height = 30
@@ -5820,7 +5720,7 @@ object stackmenu1: Tstackmenu1
             end
           end
           object GroupBox16: TGroupBox
-            Left = 1176
+            Left = 1256
             Height = 112
             Top = 8
             Width = 376
@@ -5829,7 +5729,7 @@ object stackmenu1: Tstackmenu1
             ClientWidth = 372
             ParentBackground = False
             ParentFont = False
-            TabOrder = 4
+            TabOrder = 3
             object Label55: TLabel
               Left = 8
               Height = 20
@@ -5953,16 +5853,16 @@ object stackmenu1: Tstackmenu1
             end
           end
           object GroupBox_equalise_tool2: TGroupBox
-            Left = 352
+            Left = 808
             Height = 93
-            Top = 258
+            Top = 8
             Width = 430
             Caption = 'Remove gradient or dark areas'
             ClientHeight = 69
             ClientWidth = 426
             ParentBackground = False
             ParentFont = False
-            TabOrder = 5
+            TabOrder = 4
             object undo_button15: TBitBtn
               Left = 387
               Height = 30
@@ -6087,259 +5987,6 @@ object stackmenu1: Tstackmenu1
               OnClick = apply_artificial_flat_correction1Click
             end
           end
-          object GroupBox11: TGroupBox
-            Left = 792
-            Height = 336
-            Top = 8
-            Width = 377
-            Caption = 'Colour replace'
-            ClientHeight = 312
-            ClientWidth = 373
-            ParentBackground = False
-            TabOrder = 6
-            object HueRadioButton1: TRadioButton
-              Left = 8
-              Height = 23
-              Hint = 'Click on the image in the viewer to select a colour'
-              Top = 46
-              Width = 82
-              Caption = 'Old colour'
-              Checked = True
-              TabOrder = 1
-              TabStop = True
-            end
-            object HueRadioButton2: TRadioButton
-              Left = 8
-              Height = 23
-              Hint = 'Click on the image in the viewer to select a colour'
-              Top = 193
-              Width = 87
-              Caption = 'New colour'
-              TabOrder = 0
-            end
-            object colourShape1: TShape
-              Left = 120
-              Height = 22
-              Hint = 'Click on the image in the viewer to select a colour to replace'
-              Top = 45
-              Width = 25
-            end
-            object colourShape2: TShape
-              Left = 120
-              Height = 22
-              Hint = 'Click on the image in the viewer to select a new colour'
-              Top = 192
-              Width = 25
-            end
-            object apply_hue1: TButton
-              Left = 96
-              Height = 29
-              Hint = 'Add noise to the image in the viewer'
-              Top = 280
-              Width = 184
-              AutoSize = True
-              Caption = 'Apply'
-              Constraints.MinWidth = 184
-              ParentFont = False
-              TabOrder = 2
-              OnClick = apply_hue1Click
-            end
-            object hue_fuzziness1: TTrackBar
-              Left = 152
-              Height = 39
-              Hint = 'Fuziness of old colour.  [0..180°]'
-              Top = 46
-              Width = 96
-              LineSize = 5
-              Max = 180
-              Min = 1
-              PageSize = 5
-              Position = 50
-              TickStyle = tsNone
-              OnChange = hue_fuzziness1Change
-              TabOrder = 3
-            end
-            object undo_button16: TBitBtn
-              Left = 296
-              Height = 30
-              Hint = 'Undo last action'
-              Top = 280
-              Width = 30
-              Glyph.Data = {
-                36040000424D3604000000000000360000002800000010000000100000000100
-                2000000000000004000000000000000000000000000000000000FF00FF00FF00
-                FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00
-                FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00
-                FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00
-                FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00
-                FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00
-                FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00
-                FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00
-                FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00
-                FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00
-                FF00FF00FF00FF00FF00C0C0C000FF00FF00FF00FF00FF00FF00FF00FF00FF00
-                FF00C0C0C000C0C0C000C0C0C000C0C0C000C0C0C000FF00FF00FF00FF00FF00
-                FF00FF00FF00FF00FF00C0C0C000FF00FF00FF00FF00FF00FF00FF00FF00FF00
-                FF00C0C0C000C0C0C000C0C0C000C0C0C000FF00FF00FF00FF00FF00FF00FF00
-                FF00FF00FF00FF00FF00FF00FF00C0C0C000FF00FF00FF00FF00FF00FF00FF00
-                FF00C0C0C000C0C0C000C0C0C000FF00FF00FF00FF00FF00FF00FF00FF00FF00
-                FF00FF00FF00FF00FF00FF00FF00C0C0C000FF00FF00FF00FF00FF00FF00FF00
-                FF00C0C0C000C0C0C000FF00FF00C0C0C000FF00FF00FF00FF00FF00FF00FF00
-                FF00FF00FF00FF00FF00FF00FF00C0C0C000FF00FF00FF00FF00FF00FF00FF00
-                FF00C0C0C000FF00FF00FF00FF00FF00FF00C0C0C000C0C0C000FF00FF00FF00
-                FF00FF00FF00FF00FF00C0C0C000FF00FF00FF00FF00FF00FF00FF00FF00FF00
-                FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00C0C0C000C0C0
-                C000C0C0C000C0C0C000FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00
-                FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00
-                FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00
-                FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00
-                FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00
-                FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00
-                FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00
-                FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00
-                FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00
-                FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00
-                FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00FF00
-              }
-              ParentFont = False
-              TabOrder = 4
-              OnClick = undo_button2Click
-            end
-            object sample_size1: TComboBox
-              Left = 120
-              Height = 27
-              Hint = 'Sample size colours'
-              Top = 8
-              Width = 87
-              BorderSpacing.Around = 5
-              ItemHeight = 19
-              ItemIndex = 0
-              Items.Strings = (
-                '1x1'
-                '3x3'
-                '5x5'
-                '7x7'
-                '9x9'
-                '11x11'
-                '13x13'
-                '15x15'
-              )
-              ParentFont = False
-              Style = csDropDownList
-              TabOrder = 5
-              Text = '1x1'
-              OnChange = resize_factor1Change
-            end
-            object Label68: TLabel
-              Left = 8
-              Height = 19
-              Top = 11
-              Width = 73
-              Caption = 'Sample size:'
-              ParentColor = False
-            end
-            object new_saturation1: TTrackBar
-              Left = 152
-              Height = 39
-              Hint = 'Saturation of new colour [0..200%]'
-              Top = 193
-              Width = 96
-              LineSize = 5
-              Max = 200
-              PageSize = 5
-              Position = 100
-              TickStyle = tsNone
-              OnChange = new_saturation1Change
-              TabOrder = 6
-            end
-            object colourShape3: TShape
-              Left = 272
-              Height = 22
-              Hint = 'Final new colour'
-              Top = 192
-              Width = 25
-            end
-            object rainbow_Panel1: TPanel
-              Left = 249
-              Height = 120
-              Hint = 'Hue and saturation range to be replaced. The hue range is between the two lines. The saturation range is between the two circels.'
-              Top = 0
-              Width = 120
-              BevelOuter = bvNone
-              ParentColor = False
-              TabOrder = 7
-              OnMouseDown = rainbow_Panel1MouseDown
-              OnPaint = rainbow_Panel1Paint
-            end
-            object area_set1: TLabel
-              Left = 136
-              Height = 19
-              Hint = 'Indicates if area is selected.'
-              Top = 131
-              Width = 12
-              Caption = '⍻'
-              ParentColor = False
-            end
-            object area_selected1: TLabel
-              Left = 8
-              Height = 19
-              Top = 131
-              Width = 111
-              Caption = 'Sub-area selected:'
-              ParentColor = False
-            end
-            object unselect_area1: TButton
-              Left = 328
-              Height = 25
-              Hint = 'Unselect area. If unselected the colours in whole image will be replaced.'
-              Top = 126
-              Width = 35
-              Caption = '⍻'
-              TabOrder = 8
-              OnClick = unselect_area1Click
-            end
-            object saturation_tolerance1: TTrackBar
-              Left = 152
-              Height = 39
-              Hint = 'Tolerance colour saturation.  [0..50%] A good value is 20%'
-              Top = 84
-              Width = 96
-              LineSize = 5
-              Max = 50
-              Min = 1
-              PageSize = 5
-              Position = 20
-              TickStyle = tsNone
-              OnChange = saturation_tolerance1Change
-              TabOrder = 9
-            end
-            object new_colour_luminance1: TTrackBar
-              Left = 152
-              Height = 39
-              Hint = 'New luminance [0..200%]'
-              Top = 232
-              Width = 96
-              LineSize = 5
-              Max = 200
-              PageSize = 5
-              Position = 100
-              TickStyle = tsNone
-              OnChange = new_colour_luminance1Change
-              TabOrder = 10
-            end
-            object blend1: TCheckBox
-              Left = 120
-              Height = 23
-              Hint = 'This option on  allows the removal of coloured hot pixels and streaks '
-              Top = 168
-              Width = 206
-              Caption = 'Blend in with the surroundings'
-              Checked = True
-              State = cbChecked
-              TabOrder = 11
-              OnChange = blend1Change
-            end
-          end
           object most_right14: TStaticText
             Left = 1560
             Height = 20
@@ -6347,11 +5994,11 @@ object stackmenu1: Tstackmenu1
             Width = 3
             AutoSize = True
             Caption = '|'
-            TabOrder = 7
+            TabOrder = 5
             Visible = False
           end
           object GroupBox22: TGroupBox
-            Left = 1176
+            Left = 1256
             Height = 280
             Top = 128
             Width = 375
@@ -6359,7 +6006,7 @@ object stackmenu1: Tstackmenu1
             ClientHeight = 256
             ClientWidth = 371
             ParentBackground = False
-            TabOrder = 8
+            TabOrder = 6
             object unsharp_amount1: TTrackBar
               Left = 0
               Height = 39
@@ -6542,15 +6189,15 @@ object stackmenu1: Tstackmenu1
             end
           end
           object GroupBox23: TGroupBox
-            Left = 352
-            Height = 55
+            Left = 360
+            Height = 79
             Top = 202
             Width = 430
             Caption = 'Star colour smooth'
-            ClientHeight = 31
+            ClientHeight = 55
             ClientWidth = 426
             ParentBackground = False
-            TabOrder = 9
+            TabOrder = 7
             object star_colour_smooth_diameter1: TComboBox
               Left = 8
               Height = 27
@@ -6655,20 +6302,20 @@ object stackmenu1: Tstackmenu1
             end
           end
           object GroupBox24: TGroupBox
-            Left = 352
+            Left = 808
             Height = 58
-            Top = 350
+            Top = 112
             Width = 431
             Caption = 'Artificial flat-field correction'
             ClientHeight = 34
             ClientWidth = 427
             ParentBackground = False
-            TabOrder = 10
+            TabOrder = 8
             object center_position1: TLabel
-              Left = 56
+              Left = 16
               Height = 19
               Hint = 'Set the brightest or darkest center position of the image with the popup menu "Set area"'
-              Top = 8
+              Top = 0
               Width = 90
               Caption = 'Center: default'
               ParentColor = False
@@ -8286,6 +7933,79 @@ object stackmenu1: Tstackmenu1
             Visible = False
           end
         end
+        object Tab_setting1: TTabSheet
+          Caption = 'Settings'
+          ClientHeight = 468
+          ClientWidth = 1912
+          object vizier_server1: TComboBox
+            Left = 144
+            Height = 27
+            Hint = 'Vizier server'
+            Top = 48
+            Width = 425
+            ItemHeight = 19
+            ItemIndex = 0
+            Items.Strings = (
+              'https://vizier.u-strasbg.fr'
+              'https://vizier.cfa.harvard.edu'
+              'https://vizier.idia.ac.za'
+              'http://vizier.nao.ac.jp'
+              'http://vizier.china-vo.org'
+            )
+            ParentFont = False
+            TabOrder = 0
+            Text = 'https://vizier.u-strasbg.fr'
+          end
+          object Label36: TLabel
+            Left = 40
+            Height = 19
+            Top = 48
+            Width = 77
+            Caption = 'Vizier server:'
+            ParentColor = False
+          end
+          object simbad_server1: TComboBox
+            Left = 144
+            Height = 27
+            Hint = 'Simbad server'
+            Top = 104
+            Width = 424
+            ItemHeight = 19
+            ItemIndex = 0
+            Items.Strings = (
+              'https://simbad.u-strasbg.fr'
+              'https://simbad.cfa.harvard.edu'
+              'https://simbad.idia.ac.za'
+            )
+            ParentFont = False
+            TabOrder = 1
+            Text = 'https://simbad.u-strasbg.fr'
+          end
+          object Label68: TLabel
+            Left = 40
+            Height = 19
+            Top = 104
+            Width = 89
+            Caption = 'Simbad server:'
+            ParentColor = False
+          end
+          object Label80: TLabel
+            Left = 616
+            Height = 19
+            Top = 48
+            Width = 692
+            Caption = '.fr servers are currently not available (november 2026). Alternative servers could take a very long time to respond'
+            ParentColor = False
+          end
+          object Label81: TLabel
+            Left = 616
+            Height = 19
+            Top = 104
+            Width = 692
+            Caption = '.fr servers are currently not available (november 2026). Alternative servers could take a very long time to respond'
+            ParentColor = False
+          end
+        end
       end
     end
     object PairSplitterSide2: TPairSplitterSide
@@ -8615,82 +8335,82 @@ object stackmenu1: Tstackmenu1
     Left = 1544
     Top = 616
     Bitmap = {
-      4C7A1E0000001000000010000000560900000000000078DAED990B5454C719C7
-      A76A8C2F94A811B59A2052A38088451011358822F25041B141D1F82260414488
-      1A48554AAC278AB5278F26DAB45425D518158D109188711589A28BD144C4D7A1
-      A7B1AD3D391552494F931AF7DF9975AFBDD9DCBBBB77E7EA2ACCECF99F7B67E6
-      FBCDF7DD6F66766777BDFBDD84B7909050AB54EC075E424242AD5420444848A8
-      954AA9393F9F284AF082177CCBE20D068390909090A2889D62CB462B6FED3B3F
-      3FDF6E4CD6BCD678D578B57C28C5C4138BE0F979F9DCDC8FB5A085578AE541EC
-      1D7BB971767F3FA0C2E2002B4EDA422E1BE3D8EAB73786A3312A8DE1E8B329C6
-      E2044FF4629D1843F1F93972E768FE1D9A7F4E9E708CAFEB7ED1CB0F5AE86BCD
-      9A35B09656D65E9BA3AC96317879DEF879FC3E4CAC1EBC5E6BF0618EFF7E969F
-      A52EE99298921E357DD1E2DCC4A52FBD95909EFDE694792F2459DBA53D3FB1CD
-      A2E4C85E8909D1FEF133A647CE4ACF4A497DF58D4399DB0F7C9B53750D5957FE
-      8B94ABC073978198B2CF1093342745CEAFCD195BB377D37014150CC7FCA48958
-      5BFB3714FC0558DE00A45D0392AF0053EB81C812232257FD1A51C90BB2E4FCBA
-      9CD0DF7F75A8079ACABAA0203318CB2FDC4206E59EA75CC225CAD501A33E07FC
-      CE039EB57710BAF2D54639BF283922F3C6DECEB859D2061BB3FDB1E0D26DCCA4
-      DCE48B40D805208072033F05FA9CFC0F7C0B77203269EE8D493367FB49FCACC4
-      C87186D79EC43F7612BC99EB8F381AEBB3940BFC0C18740EE85B0BB89D01DAD7
-      98D0E1C46DF4DE558798A9D38A247E6642D413BF5D31D8747D2BC1EF56FB61D4
-      278DF0A15CFFB380BB11E85043D99394AD3661C0160382566C44D48CA44FA2E3
-      A77792C698FFDCF82FD665F837E42C1A5D18B33065E3807D17D1F134E54E99F0
-      38E53A56DD4127C31D74F9F80EDC0E7F87E1ABDEA131C48748FC94B8D8DEF29C
-      4C983D7FBFDBE14674A832A1EB47CD087E717D7570CEFAEA90ACB575E1F3326A
-      262724AE8E9E36BD8DDADA991C3F2378E8DAADE87C94FA3BF21D827336ECD6B2
-      F662A74C6DFBEC82CCDB5D69ACDD2A58BC7FF87A62D2FCB65AC6A039FAB77BF9
-      6D742FBB4DF93FB29C7938CAC6C5C5794C4A4C468F52365F8D8898B3B8313A7E
-      C6631AF8B934BF88989B0E9AA79B315313E2B5C44EF9CE54815401B171718FBB
-      E04CCF9E759B458F39C107C9CE64414EF06CAE8D16D99AF734AAED54D673DB8B
-      EA6B8B7A59F5795818C67E6B8931CBCAA650167FA1555F96A59DB17954D7A90A
-      147C4BBC750C051626CF529F67B1DB4CD5CECAB73C8676161B5818A9F8C8EC0C
-      56BEE5311864751F19CFF6F12DA5EF0D2ABA6561E4E5A806FEA8CA3C963BA834
-      05DECD32AF8EC84D81DFA421FE4D0A7C38D509AA937674C2624B5AC2F95FE99C
-      AE55F7E37CF5B09CF59DF5E1489EB4F25ABE53E8EDDF15F97F50E77B57AC7DE9
-      75FAF469F0CAFA3D454B5B4BE015F2A12847F367B1B7DBD65278BDF3D7DAD79F
-      C6BDAB87BE57AAAAAA1C6A53E31DF5A3D20E1BFE61878703F1FFE07F07696C76
-      75447246361E34E40F0AF13FB2BC4EF9737AFE745C3F7AAC5F67F68FD3129FFF
-      AE7DFF6DEDF9E35D975ACE1A36FC3FEAFC7DD9D762FD8AFD2FBE3FB5FCEF4F62
-      FD8AFDFFB0E7CFD69A76C497DA9E6A093C6FFEC4FA15E7D747F9FC2ADE3F5D2B
-      917FF1F9E5CACF2FB1FEF4FFFD5F7C7E89CF2FF1FDA9757EFE8BDF5FC4FFD762
-      FF8BF3BF38BF8AF3ABD8FF2DFDFCBFDD85229C2CE16409274B3859C2C9124E96
-      70B28493259C2CE16409274B3859C2C9124E96AA06CE8B70B28493259C2CE164
-      09274B3859C2C9124E9670B28493259C2CE16409274B38591D74AE28D069E59F
-      225CACB3BCC43AC3CB59ADBC35AB8557621DE5D55847785BAC3DDE1E6B8B7784
-      55E31D6595782DAC35AF9595F3CEB012EF2CAB874256D60B0909B552111D0AEF
-      6F3777AFCAE713739FCA4BF0FAF1DCF367C3875A7082D78FD7EBB7D3D22524B7
-      7C1931562E27CD865C626262F7AC8DF54976B47D25D53DFE400609A336670C79
-      C474F6379EA82F1A89AFAA979BC5EE591BEB6336875F24CB182BF18CADC8260D
-      C75F26B8BA2BF11EC7EEADEB6C9CA32FDDB56357C61F647EE9589777C4E3E6B1
-      A538BBC9ECCB3CFE31CBB596B65DD949FB8F2F35DB35D2EB919504A51924B772
-      05315D2A8EC197475261DCE8091A4B53D91252FC413A0965A2CF5DCCDA681E70
-      A9381A5F56A69AC5EA654B89F148BE376E1C9C839A0D9EA0CFD774209D24CB73
-      CA72459F19754513CC7637CAE752CDC14739041F6692E6F35BC2707D7F020E65
-      13D05C145BCF09F58D8A6504E6AB244BBD2C93981ADE9B04267A8FFD3F27A15A
-      DEBBA9BDE9F2D6505CD9361AF45935F3258B49F3C9F55EA8DBE28FBDA904FB16
-      FF307EA9B03E66C3B487AA248D34D37BE387D96E38F7BA178EACF6C49E14D244
-      C74C566093F7BC409A4EACED83F3AF0DC4FB0BCDE318A96DEECE05C4746C4D77
-      180B7B63C77C82F7179126DA574C99502676CFDAA83FB38DB1D0038CA175F37A
-      DE9D42CE14CF25F838AF134EFDAA2B0EE579E25D5A2F96A934DB0335B48F89D5
-      19238B2DECBD85A4615B32A16BAA1DAAD7B447757E7B54D2FB4AAB3A8D03BBA8
-      2D63ACF21846FBCE6C9D4D4CB49FCD03AA7E7157A5CB9E30D7CD7DD486C61DA6
-      3A1FF499E838C63FCD23CD341E1313BB676DD2F3CA4B6CD624553D3DF8E5C03E
-      03B246D8B2B1A5E0899F6F191C54F68E336CCF3E53DCC2626FDCF21D656876EF
-      15DD552BEF17B23B95F2A03CBC86BE9DA6951F1DF3F75A89A7FA54CDAE9F7756
-      A097EF2B930705BC3ECB27687B867FE881554111B59B19FB7FFE1802C36B36B3
-      3E9FA0E28C41016FCC624C7FEF6581FD9FF96578C0D833FF0C9A508FD0E8EB90
-      38391F34E1D2BD3AB361B68C796AF0BA701643AFFEF3BC7D471DAD67B6C3C6D4
-      6044C4458C9AFC85D97EF8B8B3E67BD6C6FA2CCF53EFF1548AB7FC39BAF50877
-      1F32B2A2C2D28FA1A3AB1138FE02F3233166F9845456B83F19E9AE948B8E5D9E
-      691B30B6A63C24AA01347FF00F3B8990A83FCBD9F24E6EBE6D6DE7FDAFC758DC
-      3F0D3F6F66D8FD88883A698CE3B6D8EE1E911DA9FD372323AFDDF3C97816CBB0
-      B1A759FD9B6E3DC67754E307F8E48F67F9F50BAD62B6B7060E2BCA1C36FA6006
-      1DE35F527B5FAF9C08353E60CCE102962F9AC77D3DFB26F593DAFB782EFC7148
-      D4D592E0C8ABA69F0C7FF715357E44C4859D4F0FD9304DAD7FC888A2A9342F3B
-      D5FABBF618D3C1DEBA76EF39EE7B36FAFC874738FFBF10FE857FE1DF35FED54B
-      DB1F0192B4FE2620679D1983875762B58CE16ADED5F9D383E75D3F7AF0D218C4
-      45C5D5CFEF08FF3FDB5D3650
+      4C7A1F00000010000000100000005E0900000000000078DAED990B5454C719C7
+      A7628C2F94A811B59A2052A38888451011358822F25041B141D1F82260414488
+      1A4C154AAC278AB5278F26DAB45425D5189F11221231AC225174319A88F83AF4
+      34B6B527A7422AE96952E3FE3BB3EEB5379B7B77F7EE5C5D85993DFF73EFCC7C
+      BFF9BEFBCDCCEEECAE4FDF9BF01112126A958AFDC05B4848A8950A84080909B5
+      522935E7E71345095EF0826F59BCC160101212125214B1536CD968E5AD7DE7E7
+      E7DB8DC99AD71AAF1AAF960FA5987862113C3F2F9F9BFBB116B4F04AB13C88BD
+      632F37CEEEEF0754581C60C5495BC865631C5BFDF6C6703446A5311C7D36C558
+      9CE0895EAC1363283E3F47EE1CCDBF43F3CFC9138EF175DD2F7AF9410B7DE5E5
+      E5C15A5A597B6D8EB25AC6E0E579E3E7F1FB30B17AF07AADC18739FEFB597E96
+      BAA473624A7AD4F4458B731397BEF456427AF69B53E6BD90646D97F6FCC4368B
+      92237B262644FBC7CF981E392B3D2B25F5D5370E676E3FF86D4ED535645DF92F
+      52AE02CF5D06624A3F434CD29C1439BF36676CCDDE4DC35154301CF39326626D
+      EDDF50F01760790390760D48BE024CAD0722F71911B9FAD7884A5E9025E7D7E5
+      84FEFEABC3DDD154DA190599C1587EE1163228F73CE5122E51AE0E18F539E077
+      1EF0AABD83D095AF36CAF945C9119937F676C2CD7D6DB031DB1F0B2EDDC64CCA
+      4DBE08845D00022837E053A0F7C9FF6048E10E4426CDBD3169E66C3F899F9518
+      39CEF0DA93F8C74E823773FD1147637D9672819F0103CF017D6A01F73340BB1A
+      13DA9FB88D5EBBEA1033755A91C4CF4C887AE2B72B0699AE6F25F8DD1A3F8CFA
+      A411BE94EB7716F03002ED6B287B92B2D526F4DF6240D08A8D889A91F44974FC
+      F48ED218F39F1BFFC5BA0CFF869C45A30B6316A66CECBFFF223A9CA6DC29131E
+      A75C87AA3BE868B883CE1FDF81FB91EF307CF53B3486F810899F1217DB4B9E93
+      09B3E71F703FD288F6552674F9A819C12FAEAF0ECE595F1D92B5B62E7C5E46CD
+      E484C435D1D3A6B7515B3B93E367040F5DBB159D2AA9BFA3DF213867C36E2D6B
+      2F76CA54B7671764DEEE4263ED5ACEE2FDC3D71393E6BB691983E6E8DF1E65B7
+      D1ADF436E5FFC872E6E9281B1717E739293119DD4BD87C352262CEE2C6E8F819
+      8F69E0E7D2FC22626E3A689E6EC64C4D88D7123BE53B51055205C4C6C53DEE82
+      333D7BD66D163DE6041F243B930539C1B3B9365A646BDED3A8B65359CF6D4FAA
+      AF2DEA69D5E7696118FBAD25C62C2B9B4259FC85567D599676C6AEA2BA4E55A0
+      E05BE2AD6328B030AB2CF57916BBCD546DAD7CCB63686BB18185918AAFCCCE60
+      E55B1E834156F795F16C1FDF52FADEA0A25B16465E2A35F0952AF358E6A0D214
+      7877CBBC3A2277057E9386F83729F0E15427A84EDAD1098B2D6909E77FA573BA
+      56DD8FF3D5C372D677D6872379D2CA6BF94EA1B77F57E4FF419DEF5DB1F6A5D7
+      E9D3A7C12BEBF7142D6D2D8157C887A21CCD9FC5DE6E5B4BE1F5CE5F6B5F7F1A
+      F7AE1EFA5EA9AAAA72A84D8D77D48F4A3B6CF8871D1E0EC4FF83FF1DA4B1D9D5
+      11C919D978D0903F28C4FFC8F23AE5CFE9F9D371FDE8B17E9DD93F4E4B7CFEBB
+      F6FDB7B5E78F775D6A396BD8F0FFA8F3F7655F8BF52BF6BFF8FED4F2BF3F89F5
+      2BF6FFC39E3F5B6BDA115F6A7BAA25F0BCF913EB579C5F1FE5F3AB78FF74AD44
+      FEC5E7972B3FBFC4FAD3FFF77FF1F9253EBFC4F7A7D6F9F92F7E7F11FF5F8BFD
+      2FCEFFE2FC2ACEAF62FFB7F4F3FF76178A70B28493259C2CE16409274B3859C2
+      C9124E9670B28493259C2CE16409274B3859AA1A382FC2C9124E9670B2849325
+      9C2CE16409274B3859C2C9124E9670B28493259C2CE16475D0B9A240A7957F8A
+      70B1CEF212EB0C2F67B5F2D6AC165E89759457631DE16DB1F6787BAC2DDE1156
+      8D779455E2B5B0D6BC5656CE3BC34ABCB3AC1E0A59592F2424D44A457428BCBF
+      DDDCBD2A9F4FCC7D2A2FC1EBC773CF9F0D1F6AC1095E3F5EAFDF4E4B9690DCB2
+      65C458B19C341B72898989DDB336D627D9D1F69554F7F88319248CDA9C31AC22
+      A6B3BFF1427DD1487C55BDDC2C76CFDA581FB339F22259C65889676C79366938
+      FE32C1D55D89F738766F5D67E354BE74D78E5D197F88F9A5635DDE118F9BC796
+      E2EC26B32FF3F8C72CD75ADA766527ED3FBED46CD748AF475712946490DC8A15
+      C474A938065F1E4D8571A317682C4DA54B48F107E92494893E77316BA379C0A5
+      E2687C59916A16AB972E25C6A3F93EB871680E6A3678813E5FD3C174922CCF29
+      CB157D66D4154D30DBDD289B4B35071FE5107C98499ACF6F09C3F50309389C4D
+      4073516C3D27D437CA971198AF922CF5D24C626A786F1298E83D0EFC9C846A79
+      EFA6F6A6CB5B437165DB68D067D5CCEF5B4C9A4FAEF746DD167FEC4D25D8BFF8
+      87F14B85F5311BA63D54FBD24833BD377E98ED8E73AF7BE3E81A2FEC49214D74
+      CC64053679CF0BA4E9C4DADE38FFDA00BCBFD03C8E91DAE6EE5C404CC7F2BAC1
+      58D80B3BE613BCBF8834D1BE62CA8432B17BD646FD996D8C859E600CAD9BD7F3
+      EE1472A6782EC1C7AB3AE2D4AFBAE0F02A2FBC4BEBC53295647BA286F631B13A
+      6364B185BDB790346C4B26744DB545755E3B54E7B74305BDAFB0AAD338B08BDA
+      32C62A8F61B4EFCCD6D9C444FBD93CA0EA177755B2EC0973DDDC476D68DC61AA
+      F3419F898E63FCD33CD24CE33131B17BD6263DAFBCC4664D52D5D3835E0EECDD
+      3F6B842D1B5B0A9EF8F9964141A5EF38C3F6E83DC53D2CF6C6AD21A30CCD1E3D
+      A3BB68E5FD4276A7521E9487F7D0B7D3B4F2A363FE5E2BF1549FAAD9F5F5C90A
+      F41EF2CAE48101AFCFF20DDA9EE11F7A70755044ED66C6FE9F3F86C0F09ACDAC
+      CF37A8386360C01BB318D3CF675960BF677E191E30F6CC3F8326D42334FA3A24
+      4ECE074DB874AFCE6C982D639E1AB42E9CC5D0B3DF3C9F21A32AEB99EDB03135
+      18117111A3267F61B61F3EEEACF99EB5B13ECBF3D47B3E95E2237F8EAEDDC33D
+      068F2C2FB7F463E8E86A048EBFC0FC488C59BE2115E51E4F467A28E5A243E767
+      DC02C6D69485443580E60FFE61271112F567395BD6D17D889BEDBCFFF5188BFB
+      A7E1E7CD0CBB1F1151278D71DC16DBCD33B203B5FF6664E4B57B3E19CF621936
+      F634AB7FD3B5FBF80E6A7C7FDFFCF12CBF7EA155CCF6D680614599C3461FCAA0
+      63FC4B6AEFE39D13A1C6078C3952C0F245F3B8BF479FA4BE527B6FAF853F0E89
+      BABA2F38F2AAE927C3DF7D458D1F117161E7D383374C53EB1F3CA2682ACDCB4E
+      B5FE2EDDC7B4B7B7AE3D7A8CFB9E8D3EFFE111CEFF2F847FE15FF8778D7FF5E2
+      F6234092D6DF04E4AC3363F0F04AAC96315CCDBB3A7F7AF0BCEB470F5E1A83B8
+      A8B8FAF91DE12BDDF2202424D43AF53FEDA3766E
     }
   end
   object PopupMenu2: TPopupMenu

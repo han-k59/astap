@@ -29,6 +29,9 @@ file, You can obtain one at https://mozilla.org/MPL/2.0/.   }
 https://forum.lazarus.freepascal.org/index.php/topic,63511.0.html
 https://gitlab.com/freepascal.org/fpc/source/-/issues/40302      (min(1,0.999999)
 
+TFPHTTPClient over HTTPS: read timeout is reported as end of stream, returning an empty or truncated body with no exception
+https://gitlab.com/freepascal.org/fpc/source/-/work_items/42163
+
 Selection of multiple directories:
 https://gitlab.com/freepascal.org/lazarus/lazarus/-/work_items/42588
 
@@ -84,7 +87,7 @@ uses
   IniFiles;{for saving and loading settings}
 
 const
-  astap_version='2026.11.11';  //  astap_version := {$I %DATE%} + ' ' + {$I %TIME%};
+  astap_version='2026.12.16';  //  astap_version := {$I %DATE%} + ' ' + {$I %TIME%};
 type
   tshapes = record //a shape and it positions
               shape : Tshape;
@@ -104,7 +107,6 @@ type
     image_based_crop1: TMenuItem;
     batch_crop_by_coordinates1: TMenuItem;
     compress_fpack_dir1: TMenuItem;
-    MenuItem7: TMenuItem;
     Panel1: TPanel;
     selective_colour_saturation1: TTrackBar;
     Separator4: TMenuItem;
@@ -447,7 +449,6 @@ type
     procedure dust_spot_removal1Click(Sender: TObject);
     procedure batch_add_tilt1Click(Sender: TObject);
     procedure batch_crop_by_coordinates1Click(Sender: TObject);
-    procedure MenuItem7Click(Sender: TObject);
     procedure mpcreport1Click(Sender: TObject);
     procedure saturation_factor_plot1MouseWheel(Sender: TObject;
       Shift: TShiftState; WheelDelta: Integer; MousePos: TPoint;
@@ -624,6 +625,7 @@ type
     sqmfloat        : double;
     hfd_median      : double;//median hfd, use in reporting in write_ini
     hfd_counter     : integer;//star counter (for hfd_median), use in reporting in write_ini
+    hdu_offset      : integer;//byte position in the file of the HDU whose header was loaded. 0 = primary, >=2880 = .fz or image extension. Set by load_fits
 
     backgr : double;//background value
     star_level : double;//star level
@@ -923,9 +925,9 @@ procedure sensor_coordinates_to_celestial(const head : theader; fitsx,fitsy : do
 procedure celestial_to_pixel(const head: theader;ra,dec: double;usethesip : boolean; out fitsX,fitsY: double);{ra,dec to fitsX,fitsY}
 procedure show_shape_manual_alignment(index: integer);{show the marker on the reference star}
 procedure write_astronomy_wcs(filen:string);
-function savefits_update_header(memo:tstrings;filen2:string) : boolean;{save fits file with updated header}
+function savefits_update_header(memo:tstrings;const head: theader; filen2:string) : boolean;{save fits file with updated header}
 procedure plot_the_annotation(x1,y1,x2,y2:integer; typ:double; name :string);{plot annotation from header in ASTAP format}
-procedure reset_header_variables(light :boolean; out head:theader ); {reset the global variable}
+procedure reset_header_variables(light :boolean; var head:theader ); {reset the global variable}
 function convert_to_fits(var filen: string): boolean; {convert to fits}
 procedure QuickSort(var A: array of double; iLo, iHi: Integer) ;{ Fast quick sort. Sorts elements in the array list with indices between lo and hi}
 procedure convert_mono(var img: Timage_array; var head: Theader);
@@ -933,7 +935,7 @@ procedure Wait(wt:single=500);  {smart sleep}
 procedure update_header_for_colour; {update naxis and naxis3 keywords}
 procedure flip(x1,y1 : integer; out x2,y2 :integer);{array to screen or screen to array coordinates}
 function decode_string(data0: string; out ra4,dec4 : double):boolean;{convert a string to position}
-function save_fits_tiff_secure(img : Timage_array; memo: tstrings;filen2:string; bitpix : integer) : boolean;{guarantee no file is lost}
+function save_fits_tiff_secure(img : Timage_array; memo: tstrings; head:theader; filen2:string) : boolean;{guarantee no file is lost}
 function find_reference_star(img : Timage_array) : boolean;{for manual alignment}
 function aavso_update_required : boolean; //update of downloaded database required?
 function retrieve_ADU_to_e_unbinned(head_egain :string): double; //Factor for unbinned files. Result is zero when calculating in e- is not activated in the statusbar popup menu. Then in procedure HFD the SNR is calculated using ADU's only.
@@ -943,7 +945,8 @@ procedure measure_hotpixels(x1,y1, x2,y2,col : integer; sd,mean:  double; img : 
 function duplicate(img:Timage_array ; out img2 : Timage_array): boolean;//fastest way to duplicate an image
 procedure annotation_position(aname:string;var ra,dec : double);// calculate ra,dec position of one annotation
 procedure remove_photometric_calibration;//from header
-procedure remove_solution(keep_wcs:boolean);//remove all solution key words efficient
+procedure remove_solution(memo: tstrings; var head: theader; keep_wcs: boolean);//remove all solution key words efficient
+
 procedure local_color_smooth(var img : timage_array; startX,stopX,startY,stopY: integer);//local color smooth
 procedure variable_star_annotation(head : theader; extract_visible: boolean {extract to variable_list});
 function annotate_unknown_stars(const memox:tstrings; img : Timage_array; headx : theader; out countN: integer) : boolean;//annotate stars missing from the online Gaia catalog or having too bright magnitudes
@@ -951,6 +954,8 @@ function saturation(img : timage_array; x,y: integer;saturation_level: single): 
 procedure update_sip_coefficients(memo : tstrings);//update all sip coefficients in memo
 function apply_arctan(fov : double): double; //assume the optical system can be modeled by a simple arctan function like a standard rectilinear (pinhole) lens
 function ExecuteAndLog(const aExecutable: string; aParams: TStrings; aLog: TStrings; out aExitCode: Integer): Boolean;
+procedure remove_rice_key_words(const headerstr : tstrings);//remove most rice compression keywords
+
 
 
 const
@@ -988,7 +993,7 @@ const
 
 
   pi_=pi; {for evaluate in debugging}
-  dialog_filter_fits_tif='FITS and TIFF files|*.fit;*.fits;*.FIT;*.FITS;*.fts;*.FTS;*.tif;*.tiff;*.TIF.TIFF';
+  dialog_filter_fits_tif='FITS and TIFF files|*.fit;*.fits;*.FIT;*.FITS;*.fts;*.FTS;*.fits.fz;*.tif;*.tiff;*.TIF.TIFF';
 
 
 type  byteX3  = array[0..2] of byte;
@@ -1053,8 +1058,7 @@ const
   ctrlbutton: boolean=false;
 
 
-
-procedure reset_header_variables(light :boolean;out head:theader); {reset the global variable}
+procedure reset_header_variables(light :boolean;var head:theader); {reset the global variable}
 begin
   if light then
   begin
@@ -1132,6 +1136,7 @@ begin
   head.issues:='';;
   head.xorgsubf:=0;// frame offset
   head.yorgsubf:=0;
+  head.hdu_offset:=0;//  hdu_offset  : integer;{byte position in the file of the HDU whose header is loaded in memo1. 0 for a normal FITS file, >=2880 for a compressed .fz file or an image in an extension. Set by load_fits, used by savefits_update_header}
 
   imagetype:='';
   bayerpat:='';{reset bayer pattern}
@@ -1473,6 +1478,7 @@ begin
   measured_max_rice := 0;
   measured_min_rice := 0;
   dither_active  := false;
+
   bscale:=1;
   ccd_temperature:=999;
   measured_max:=0;
@@ -1480,6 +1486,7 @@ begin
   header_count:=0;
   bintable:=false;
   asciitable:=false;
+
   reader_position:=0;
   repeat {header, 2880 bytes loop}
   I:=0;
@@ -1515,6 +1522,7 @@ begin
         if ((header_count<get_ext) and (header[0]='X') and (header[1]='T')  and (header[2]='E') and (header[3]='N') and (header[4]='S') and (header[5]='I') and (header[6]='O') and (header[7]='N') and (header[8]='=')) then
         begin
            header_count:=header_count+1;
+           head.hdu_offset:=reader_position-2880; {this extension header starts at the block just read}
            image:=   ((header[11]='I') and (header[12]='M')  and (header[13]='A') and (header[14]='G') and (header[15]='E') and (header[16]=' '));
            bintable:=((header[11]='B') and (header[12]='I')  and (header[13]='N') and (header[14]='T') and (header[15]='A') and (header[16]='B')); {BINTABLE}
            asciitable:=((header[11]='T') and (header[12]='A')  and (header[13]='B') and (header[14]='L') and (header[15]='E') and (header[16]=' ')) ;{ascii_table identifier}
@@ -2221,6 +2229,7 @@ begin
       bintable := false;
       asciitable := false;
       if update_memo then memo.clear; { Clear primary header from memo }
+      head.hdu_offset := reader_position; { the extension header starts here, directly after the empty primary HDU. Always a multiple of 2880. Used by savefits_update_header }
       zimage_flag    := false;
       zcmptype_val   := '';
       zquantiz_val   := 'NONE';
@@ -2978,7 +2987,7 @@ end;
 function fits_file_name(inp : string): boolean; {fits file name?}
 begin
   inp:=uppercase(extractfileext(inp));
-  result:=((inp='.FIT') or (inp='.FITS') or (inp='.FTS') or (inp='.WCS'));{wcs for telescope tab}
+  result:=((inp='.FIT') or (inp='.FITS') or (inp='.FTS')  or (inp='.FZ') or (inp='.WCS'));{wcs for telescope tab}
 end;
 
 function fits_tiff_file_name(inp : string): boolean; {fits or tiff file name?}
@@ -3211,7 +3220,7 @@ end;
 
 
 
-function load_PPM_PGM_PFM(filen:string; out head :theader; out img_loaded2: Timage_array; memo :Tstrings) : boolean;{load PPM (color),PGM (gray scale)file or PFM color}
+function load_PPM_PGM_PFM(filen:string; out head :theader; out img: Timage_array; memo :Tstrings) : boolean;{load PPM (color),PGM (gray scale)file or PFM color}
 var
   fitsbuffer        : array[0..bufwide] of byte;{buffer for 8 bit FITS file}
   fitsbuffer2       : array[0..round(bufwide/2)] of word absolute fitsbuffer;{buffer for 16 bit FITS file}
@@ -3409,7 +3418,7 @@ begin
     end
     else
     begin {not too large}
-      setlength(img_loaded2,head.naxis3,head.height,head.width);
+      setlength(img,head.naxis3,head.height,head.width);
       begin
         For i:=0 to head.height-1 do
         begin
@@ -3420,19 +3429,19 @@ begin
             if color7=false then {gray scale without bayer matrix applied}
             begin
               if head.bitpix=8 then  {8 BITS, mono 1x8bits}
-                img_loaded2[0,i,j]:=fitsbuffer[j]{RGB fits with naxis1=3, treated as 48 bits coded pixels}
+                img[0,i,j]:=fitsbuffer[j]{RGB fits with naxis1=3, treated as 48 bits coded pixels}
               else
               if head.bitpix=16 then {big endian integer}
-                img_loaded2[0,i,j]:=swap(fitsbuffer2[j])
+                img[0,i,j]:=swap(fitsbuffer2[j])
               else {PFM 32 bits grayscale}
               if pfm then
               begin
                 if range<0 then {little endian floats}
-                  img_loaded2[0,i,j]:=fitsbuffersingle[j]*65535/(-range) {PFM little endian float format. if bitpix=-1 then range 0..1. If bitpix=+1 then big endian with range 0..1 }
+                  img[0,i,j]:=fitsbuffersingle[j]*65535/(-range) {PFM little endian float format. if bitpix=-1 then range 0..1. If bitpix=+1 then big endian with range 0..1 }
                 else
                 begin {big endian floats}
                   x_longword:=swapendian(fitsbuffer4[j]);{conversion 32 bit "big-endian" data, x_single  : single absolute x_longword; }
-                  img_loaded2[0,i,j]:=x_single*65535/range;
+                  img[0,i,j]:=x_single*65535/range;
                 end;
               end;
             end
@@ -3441,17 +3450,17 @@ begin
               if head.bitpix=8 then {24 BITS, colour 3x8bits}
               begin
                 rgbdummy:=fitsbufferRGB[j];{RGB fits with naxis1=3, treated as 48 bits coded pixels}
-                img_loaded2[0,i,j]:=rgbdummy[0];{store in memory array}
-                img_loaded2[1,i,j]:=rgbdummy[1];{store in memory array}
-                img_loaded2[2,i,j]:=rgbdummy[2];{store in memory array}
+                img[0,i,j]:=rgbdummy[0];{store in memory array}
+                img[1,i,j]:=rgbdummy[1];{store in memory array}
+                img[2,i,j]:=rgbdummy[2];{store in memory array}
               end
               else
               if head.bitpix=16 then {48 BITS colour, 3x16 big endian}
               begin {48 bits}
                 rgb16dummy:=fitsbufferRGB16[j];{RGB fits with naxis1=3, treated as 48 bits coded pixels}
-                img_loaded2[0,i,j]:=swap(rgb16dummy[0]);{store in memory array}
-                img_loaded2[1,i,j]:=swap(rgb16dummy[1]);{store in memory array}
-                img_loaded2[2,i,j]:=swap(rgb16dummy[2]);{store in memory array}
+                img[0,i,j]:=swap(rgb16dummy[0]);{store in memory array}
+                img[1,i,j]:=swap(rgb16dummy[1]);{store in memory array}
+                img[2,i,j]:=swap(rgb16dummy[2]);{store in memory array}
               end
               else
               if pfm then
@@ -3459,18 +3468,18 @@ begin
                 if range<0 then {little endian}
                 begin
                   rgb32dummy:=fitsbufferRGB32[j];{RGB fits with naxis1=3, treated as 96 bits coded pixels}
-                  img_loaded2[0,i,j]:=(rgb32dummy[0])*65535/(-range);{store in memory array}
-                  img_loaded2[1,i,j]:=(rgb32dummy[1])*65535/(-range);{store in memory array}
-                  img_loaded2[2,i,j]:=(rgb32dummy[2])*65535/(-range);{store in memory array}
+                  img[0,i,j]:=(rgb32dummy[0])*65535/(-range);{store in memory array}
+                  img[1,i,j]:=(rgb32dummy[1])*65535/(-range);{store in memory array}
+                  img[2,i,j]:=(rgb32dummy[2])*65535/(-range);{store in memory array}
                 end
                 else
                 begin {PFM big-endian float 32 bit colour}
                   x_longword:=swapendian(fitsbuffer4[j*3]);
-                  img_loaded2[0,i,j]:=x_single*65535/(range);
+                  img[0,i,j]:=x_single*65535/(range);
                   x_longword:=swapendian(fitsbuffer4[j*3+1]);
-                  img_loaded2[1,i,j]:=x_single*65535/(range);
+                  img[1,i,j]:=x_single*65535/(range);
                   x_longword:=swapendian(fitsbuffer4[j*3+2]);
-                  img_loaded2[2,i,j]:=x_single*65535/(range);
+                  img[2,i,j]:=x_single*65535/(range);
                 end;
               end;
             end;
@@ -3549,6 +3558,8 @@ begin
   saved_header:=false;
   ext:=uppercase(ExtractFileExt(filen));
 
+  reset_header_variables(true{light},head); {reset the global variable}
+
   read_tiff(filen,img, descrip,bitspersample, head.datamax_org,result); {unit tiff}
 
   if result=false then
@@ -3556,8 +3567,6 @@ begin
     memo2_message(descrip);//report type of error
     exit;
   end;
-
-  reset_header_variables(true{light},head); {reset the global variable}
 
   if bitspersample=32 then
     head.bitpix:=-32 //fits float
@@ -4227,20 +4236,25 @@ end;
 
 procedure update_text(memo: tstrings;inpt,comment1:string);{update or insert text in header}
 var
-   count1: integer;
+   count1 : integer;
 begin
+  //x:=length(inpt+' '+comment1);
+  //if x<>80 then
+  // beep;
+
   count1:=memo.Count-1;
   while count1>5 do {update keyword but not for the first 5}
   begin
-    if pos(inpt,memo[count1])>0 then {found}
-    begin
-      memo[count1]:=inpt+' '+comment1;{text starting with char(39) should start at position 11 according FITS standard 4.0}
-      exit;
-    end;
-    count1:=count1-1;
-  end;
-  {not found, add to the end}
-  memo.insert(memo.Count-1,inpt+' '+comment1);
+     if pos(inpt,memo[count1])>0 then {found}
+     begin
+       memo[count1]:=inpt+' '+comment1;{text starting with char(39) should start at position 11 according FITS standard 4.0}
+       exit;
+     end;
+     count1:=count1-1;
+   end;
+   {not found, add to the end}
+   memo.insert(memo.Count-1,inpt+' '+comment1);
+   //The required fixed length of 80 characters will be dealt with later.
 end;
 
 
@@ -4299,6 +4313,70 @@ begin
     inc(i,72);
   end;
 end;
+
+
+procedure remove_rice_key_words(const headerstr : tstrings);//convert an extension header (compressed .fz BINTABLE or IMAGE extension) into a primary header
+{Keywords are matched on the exact keyword name in columns 1-8, not with pos(), so COMMENT/HISTORY text is never hit.
+ - Always:            XTENSION line -> SIMPLE  = T,  PCOUNT and GCOUNT removed (extension only, not allowed in a primary HDU)
+ - Compressed image:  all binary table and tiled image compression keywords removed (FITS standard 4.0, section 10)}
+var
+  i          : integer;
+  key        : string;
+  compressed : boolean;
+
+    function indexed(const k, prefix: string): boolean; {k is prefix followed by digits only, e.g. TFORM1, ZNAXIS2, ZVAL12}
+    var
+      j: integer;
+    begin
+      result:=false;
+      if ((length(k)<=length(prefix)) or (copy(k,1,length(prefix))<>prefix)) then exit;
+      for j:=length(prefix)+1 to length(k) do
+        if ((k[j]<'0') or (k[j]>'9')) then exit;
+      result:=true;
+    end;
+
+begin
+  if headerstr.count=0 then exit;
+  headerstr.beginupdate;
+  try
+    compressed:=false;
+    for i:=0 to headerstr.count-1 do
+      if copy(headerstr[i],1,8)='ZIMAGE  ' then
+      begin
+        compressed:=true;
+        break;
+      end;
+
+    if copy(headerstr[0],1,8)='XTENSION' then
+      headerstr[0]:=head1[0];//replace XTENSION by SIMPLE  = T line
+
+    for i:=headerstr.count-1 downto 1 do {backwards, so delete does not shift lines still to be checked}
+    begin
+      key:=trimright(copy(headerstr[i],1,8));
+      if ((key='PCOUNT') or (key='GCOUNT')) then
+        headerstr.delete(i)
+      else
+      if compressed and (
+          {binary table structure}
+          (key='TFIELDS') or (key='THEAP') or
+          indexed(key,'TTYPE') or indexed(key,'TFORM') or indexed(key,'TUNIT') or
+          {tiled image compression}
+          (key='ZIMAGE') or (key='ZCMPTYPE') or (key='ZBITPIX') or (key='ZNAXIS') or
+          indexed(key,'ZNAXIS') or indexed(key,'ZTILE') or indexed(key,'ZNAME') or indexed(key,'ZVAL') or
+          (key='ZMASKCMP') or (key='ZQUANTIZ') or (key='ZDITHER0') or
+          (key='ZBLANK') or (key='ZSCALE') or (key='ZZERO') or
+          {original HDU keywords preserved by fpack}
+          (key='ZSIMPLE') or (key='ZTENSION') or (key='ZEXTEND') or (key='ZBLOCKED') or
+          (key='ZPCOUNT') or (key='ZGCOUNT') or (key='ZHECKSUM') or (key='ZDATASUM')) then
+        headerstr.delete(i);
+    end;
+  finally
+    headerstr.endupdate; {also on an exception, otherwise a TMemo stays locked}
+  end;
+end;
+
+
+
 
 
 procedure ConvertSIPForBinning(N {binning_factor}: integer);//Convert SIP (Simple Imaging Polynomial) coefficients after image binning.
@@ -4381,86 +4459,49 @@ begin
 end;
 
 
-procedure remove_solution(keep_wcs:boolean);//remove all solution key words efficient
+procedure remove_solution(memo: tstrings; var head: theader; keep_wcs: boolean);//remove all solution key words efficient
+{One read of the memo text, one pass over the lines, one write back.
+ Keywords are matched on the exact name in columns 1-8, so COMMENT/HISTORY text is never hit and
+ edited lines of any length are handled correctly. Removes all occurrences, also duplicates.}
 var
-  cnt,line_end : integer;
-  buf : string;
-     procedure remove(inpt : string);
-     begin
-       cnt:=pos(inpt,buf);
-       if cnt>0 then
-       begin //remove;
-         line_end:=posex(LineEnding,mainform1.Memo1.text,cnt+1);//lines length could be different then 80 due to editing
-         delete(buf,cnt,line_end-cnt+length(LineEnding));//delete the line
-       end;
-     end;
+  sl        : TStringList;
+  i         : integer;
+  key,txt,
+  outp      : string;
+
+    function is_solution_key(const k: string): boolean;
+    begin
+      result:=true;
+      if ((keep_wcs=false) and ((k='CD1_1') or (k='CD1_2') or (k='CD2_1') or (k='CD2_2'))) then exit;
+      if ((k='CROTA1') or (k='CROTA2')) then exit;
+      if ((k='A_ORDER') or (k='B_ORDER') or (k='AP_ORDER') or (k='BP_ORDER')) then exit;
+      {SIP coefficients A_p_q and B_p_q, any order 0..9}
+      if ((length(k)=5) and (k[1] in ['A','B']) and (k[2]='_') and (k[3] in ['0'..'9']) and (k[4]='_') and (k[5] in ['0'..'9'])) then exit;
+      {inverse SIP coefficients AP_p_q and BP_p_q}
+      if ((length(k)=6) and (k[1] in ['A','B']) and (k[2]='P') and (k[3]='_') and (k[4] in ['0'..'9']) and (k[5]='_') and (k[6] in ['0'..'9'])) then exit;
+      result:=false;
+    end;
 
 begin
-
-  buf:=mainform1.Memo1.text;
-  if keep_wcs=false then
-  begin
-    head.cd1_1:=0;//no WCS
-    remove    ('CD1_1   =');
-    remove    ('CD1_2   =');
-    remove    ('CD2_1   =');
-    remove    ('CD2_2   =');
-  end;
-
+  if keep_wcs=false then head.cd1_1:=0;//no WCS
   A_ORDER:=0;//no SIP
-  remove    ('A_ORDER =');
-  remove    ('A_0_0   =');
-  remove    ('A_0_1   =');
-  remove    ('A_0_2   =');
-  remove    ('A_0_3   =');
-  remove    ('A_1_0   =');
-  remove    ('A_1_1   =');
-  remove    ('A_1_2   =');
-  remove    ('A_2_0   =');
-  remove    ('A_2_1   =');
-  remove    ('A_3_0   =');
 
-  remove    ('B_ORDER =');
-  remove    ('B_0_0   =');
-  remove    ('B_0_1   =');
-  remove    ('B_0_2   =');
-  remove    ('B_0_3   =');
-  remove    ('B_1_0   =');
-  remove    ('B_1_1   =');
-  remove    ('B_1_2   =');
-  remove    ('B_2_0   =');
-  remove    ('B_2_1   =');
-  remove    ('B_3_0   =');
-
-  remove    ('AP_ORDER=');
-  remove    ('AP_0_0  =');
-  remove    ('AP_0_1  =');
-  remove    ('AP_0_2  =');
-  remove    ('AP_0_3  =');
-  remove    ('AP_1_0  =');
-  remove    ('AP_1_1  =');
-  remove    ('AP_1_2  =');
-  remove    ('AP_2_0  =');
-  remove    ('AP_2_1  =');
-  remove    ('AP_3_0  =');
-
-  remove    ('BP_ORDER=');
-  remove    ('BP_0_0  =');
-  remove    ('BP_0_1  =');
-  remove    ('BP_0_2  =');
-  remove    ('BP_0_3  =');
-  remove    ('BP_1_0  =');
-  remove    ('BP_1_1  =');
-  remove    ('BP_1_2  =');
-  remove    ('BP_2_0  =');
-  remove    ('BP_2_1  =');
-  remove    ('BP_3_0  =');
-
-  remove    ('CROTA1  =');
-  remove    ('CROTA2  =');
-
-
-  mainform1.Memo1.text:=buf;
+  sl:=TStringList.Create;
+  try
+    txt:=memo.text;   {one read. For a TMemo this is a single call to the control}
+    sl.text:=txt;     {split once}
+    for i:=sl.count-1 downto 0 do {backwards, so delete does not shift lines still to be checked}
+    begin
+      key:=trimright(copy(sl[i],1,8));
+      if is_solution_key(key) then sl.delete(i);
+    end;
+    outp:=sl.text;    {TStringList.Text always ends with a line break, the memo text may not}
+    if ((length(txt)>0) and (copy(txt,length(txt)-length(LineEnding)+1,length(LineEnding))<>LineEnding)) then
+      setlength(outp,length(outp)-length(LineEnding));
+    memo.text:=outp;  {one write, one repaint}
+  finally
+    sl.Free;
+  end;
 end;
 
 
@@ -5470,9 +5511,7 @@ begin
       if headX.bitpix<>24 then {standard FITS}
       begin
         if copy(memo.text,1,3)='XTE' then //starts with XTENSION from compressed file
-        begin //update compressed file header
-          memo.strings[0]:= head1[0];//replace XTENSION by SIMPLE  = T line
-        end;
+          remove_rice_key_words(memo);//remove rice compression keywords
 
         update_integer(memo,'BITPIX  =',' / Bits per entry                                 ' ,headX.bitpix); {16 or -32}
         update_integer(memo,'NAXIS   =',' / Number of dimensions                           ' ,dimensions);{number of dimensions, 2 for mono, 3 for colour}
@@ -7665,7 +7704,7 @@ begin
       update_float(mainform1.memo1.lines,'CD1_2   =',' / CD matrix to convert (x,y) to (Ra, Dec)        ',false ,head.cd1_2);
       update_float(mainform1.memo1.lines,'CD2_1   =',' / CD matrix to convert (x,y) to (Ra, Dec)        ',false ,head.cd2_1);
       update_float(mainform1.memo1.lines,'CD2_2   =',' / CD matrix to convert (x,y) to (Ra, Dec)        ',false ,head.cd2_2);
-      if a_order>0 then remove_solution(true {keep wcs});//remove SIP
+      if a_order>0 then remove_solution(mainform1.memo1.lines,head,true {keep wcs});//remove SIP
     end;
 
     head.XBINNING:=head.XBINNING/ratio;
@@ -9088,131 +9127,167 @@ begin
 end;
 
 
-function savefits_update_header(memo: tstrings; filen2:string) : boolean;{save fits file with updated header}
+function savefits_update_header(memo: tstrings; const head: theader; filen2:string) : boolean;{save fits file with updated header}
+{The header in memo1 replaces the header of the HDU starting at byte position hdu_offset (set by load_fits).
+ Everything in front of that HDU and all data behind its header are copied unchanged.
+ - Normal FITS file:       hdu_offset=0, the primary header is replaced.
+ - Compressed .fz file:    hdu_offset>=2880, the empty primary HDU is copied unchanged and the header of the
+                           compressed image (BINTABLE) extension is replaced. The compressed table and heap data
+                           are copied byte for byte, so no decompression or re-compression is required.
+ - Image in an extension:  same as .fz, e.g. an empty primary HDU followed by an IMAGE extension.}
 var
-  fitsbuffer        : array[0..bufwide] of byte;{buffer for 8 bit FITS file}
-var
-  TheFile,TheFile_new  : tfilestream;
-  TheReader            : TReader; {local. Do NOT use the global Reader, it is owned by load_fits}
-  reader_position,I,readsize,bufsize,blockcount : integer;
-  fract       : double;
-  line0       : ansistring;
-  aline,empthy_line    : array[0..80] of ansichar;{79 required but a little more to have always room}
-  header    : array[0..2880] of ansichar;
-  endfound  : boolean;
-  written_ok: boolean;
-  filename_tmp: string;
+ fitsbuffer : array[0..bufwide] of byte;{buffer for 8 bit FITS file}
+ TheFile  : tfilestream;
+ TheReader: TReader; {local. Do NOT use the global Reader, it is owned by load_fits}
+ reader_position,I,readsize,bufsize : integer;
+ TheFile_new : tfilestream;
+ fract       : double;
+ line0       : ansistring;
+ aline,empthy_line    : array[0..80] of ansichar;{79 required but a little more to have always room}
+ header    : array[0..2880] of ansichar;
+ endfound,first_record  : boolean;
+ written_ok: boolean;
+ filename_tmp: string;
 begin
-  result:=false;{assume failure}
-  written_ok:=false;
-  filename_tmp:=changeFileExt(filen2,'.tmp');{new file will be first written to this file}
+ result:=false;{assume failure}
+ written_ok:=false;
+ filename_tmp:=changeFileExt(filen2,'.tmp');{new file will be first written to this file. For image.fits.fz this is image.fits.tmp}
 
-  {nil first. Local class references are not zero initialised by FPC and Free on nil is safe,
-   so the finally block below is valid no matter where an exception occurs}
-  TheFile_new:=nil;
-  TheFile:=nil;
-  TheReader:=nil;
+ {nil first. Local class references are not zero initialised by FPC and Free on nil is safe,
+  so the finally block below is valid no matter where an exception occurs}
+ TheFile_new:=nil;
+ TheFile:=nil;
+ TheReader:=nil;
 
+ try
   try
-    try
-      TheFile_new:=tfilestream.Create(filename_tmp, fmcreate );
-      TheFile:=tfilestream.Create(filen2, fmOpenRead or fmShareDenyWrite);
-      TheReader := TReader.Create (TheFile,$60000);// 393216 byte buffer
+   TheFile_new:=tfilestream.Create(filename_tmp, fmcreate );
+   TheFile:=tfilestream.Create(filen2, fmOpenRead or fmShareDenyWrite);
+   TheReader := TReader.Create (TheFile,$60000);// 393216 byte buffer
+   bufsize:=sizeof(fitsbuffer);
 
-      {find the END keyword of the source header. The header content itself comes from memo,
-       so reading into header[0] each time is sufficient, only the position matters}
-      I:=0;
-      blockcount:=0;
-      reader_position:=0;
-      repeat
-        TheReader.read(header[0],80); {read file info, 80 bytes only}
-        inc(reader_position,80);
-        inc(blockcount);
-        endfound:=((header[0]='E') and (header[1]='N')  and (header[2]='D') and (header[3]=' '));
-      until ((endfound) or (blockcount*80>=TheFile.size)); {bounded, do not rely on an EOF exception to break out}
+   {sanity check of the header position found by load_fits}
+   if ((head.hdu_offset<0) or ((head.hdu_offset mod 2880)<>0) or (head.hdu_offset+2880>TheFile.size)) then
+   begin
+     beep;
+     memo2_message('Abort, invalid header position in source FITS file!!');
+     exit; {the finally block below closes everything}
+   end;
 
-      if endfound=false then
+   {copy everything in front of the header to be updated unchanged. For a .fz file this is the empty primary HDU}
+   reader_position:=0;
+   while reader_position<head.hdu_offset do
+   begin
+     readsize:=min(bufsize,head.hdu_offset-reader_position);
+     TheReader.read(fitsbuffer,readsize);
+     inc(reader_position,readsize);
+     thefile_new.writebuffer(fitsbuffer,readsize);
+   end;
+
+   {find the END keyword of the header to be replaced. The header content itself comes from memo,
+    so reading into header[0] each time is sufficient, only the position matters}
+   first_record:=true;
+   repeat
+     TheReader.read(header[0],80); {read file info, 80 bytes only}
+     inc(reader_position,80);
+     if first_record then {check the header in memo belongs to this HDU. Both should start with SIMPLE or both with XTENSION}
+     begin
+       SetString(line0,PAnsiChar(@header[0]),8);
+       if ((memo.count=0) or (line0<>copy(memo.strings[0],1,8))) then
+       begin
+         beep;
+         memo2_message('Abort, header in memory does not match the source FITS file!!');
+         exit; {the finally block below closes everything}
+       end;
+       first_record:=false;
+     end;
+     endfound:=((header[0]='E') and (header[1]='N')  and (header[2]='D') and (header[3]=' '));
+   until ((endfound) or (reader_position>=TheFile.size)); {bounded, do not rely on an EOF exception to break out}
+
+   if endfound=false then
+   begin
+     beep;
+     memo2_message('Abort, error reading source FITS file!!');
+     exit; {the finally block below closes everything}
+   end;
+
+   fract:=frac(reader_position/2880); {works also for an extension since hdu_offset is a multiple of 2880}
+
+   if fract<>0 then
+   begin
+     i:=round((1-fract)*2880);{left part of next 2880 bytes block}
+     TheReader.read(header[0],i); {skip empty part and go to image data}
+     inc(reader_position,i);
+   end;
+   {reader is now at begin of image data. For a .fz file the begin of the compressed table data}
+
+   {write updated header}
+   for i:=0 to 79 do empthy_line[i]:=#32;{space}
+   i:=0;
+   repeat
+      if i<memo.count then
       begin
-        beep;
-        memo2_message('Abort, error reading source FITS file!!');
-        exit; {the finally block below closes everything}
-      end;
-
-      fract:=frac(reader_position/2880);
-
-      if fract<>0 then
+        line0:=memo.strings[i];
+        while length(line0)<80 do line0:=line0+' ';{guarantee length is 80}
+        strpcopy(aline,(copy(line0,1,80)));{copy 80 and not more}
+        thefile_new.writebuffer(aline,80);{write updated header from memo.}
+      end
+      else
       begin
-        i:=round((1-fract)*2880);{left part of next 2880 bytes block}
-        TheReader.read(header[0],i); {skip empty part and go to image data}
-        inc(reader_position,i);
+         thefile_new.writebuffer(empthy_line,80);{write empthy line}
       end;
-      {reader is now at begin of image data}
+      inc(i);
+   until ((i>=memo.count) and (frac(i*80/2880)=0)); {write multiply records 36x80 or 2880 bytes}
 
-      {write updated header}
-      for i:=0 to 79 do empthy_line[i]:=#32;{space}
-      i:=0;
-      repeat
-         if i<memo.count then
-         begin
-           line0:=memo[i];
-           while length(line0)<80 do line0:=line0+' ';{guarantee length is 80}
-           strpcopy(aline,(copy(line0,1,80)));{copy 80 and not more}
-           TheFile_new.writebuffer(aline,80);{write updated header from memo1.}
-         end
-         else
-         begin
-            TheFile_new.writebuffer(empthy_line,80);{write empthy line}
-         end;
-         inc(i);
-      until ((i>=memo.count) and (frac(i*80/2880)=0)); {write multiply records 36x80 or 2880 bytes}
+   {copy the rest unchanged. Image data or for .fz the compressed table + heap, plus any following extensions}
+   repeat
+      readsize:=min(bufsize,TheFile.size-reader_position);{read flexible in buffersize and not in fixed steps of 2880 bytes. Note some file are not following the FITS standard of blocksize of 2880 bytes causing problem if fixed 2880 bytes are used}
+      if readsize<=0 then break; {nothing left, prevents an endless loop on a truncated file}
+      TheReader.read(fitsbuffer,readsize);
+      inc(reader_position,readsize);
+      thefile_new.writebuffer(fitsbuffer,readsize); {write buffer}
+    until (reader_position>=TheFile.size);
 
-      bufsize:=sizeof(fitsbuffer);
-      repeat
-         readsize:=min(bufsize,TheFile.size-reader_position);{read flexible in buffersize and not in fixed steps of 2880 bytes. Note some file are not following the FITS standard of blocksize of 2880 bytes causing problem if fixed 2880 bytes are used}
-         if readsize<=0 then break; {nothing left, prevents an endless loop on a truncated file}
-         TheReader.read(fitsbuffer,readsize);
-         inc(reader_position,readsize);
-         TheFile_new.writebuffer(fitsbuffer,readsize); {write buffer}
-       until (reader_position>=TheFile.size);
-
-      written_ok:=true; {only set after the last writebuffer succeeded}
-    except
-      on E: Exception do
-      begin
-        beep;
-        memo2_message('Abort, error updating FITS header! '+E.Message);
-        {written_ok stays false, the temporary file is removed below}
-      end;
+   written_ok:=true; {only set after the last writebuffer succeeded}
+  except
+    on E: Exception do
+    begin
+      beep;
+      memo2_message('Abort, error updating FITS header! '+E.Message);
+      {written_ok stays false, the temporary file is removed below}
     end;
-  finally
-    {runs on every path: success, early exit and exception}
-    TheReader.free;
-    TheFile.free;
-    TheFile_new.free; {closes and flushes the temporary file. Must happen before rename}
   end;
+ finally
+   {runs on every path: success, early exit and exception}
+   TheReader.free;
+   TheFile.free;
+   TheFile_new.free; {closes and flushes the temporary file. Must happen before the rename}
+ end;
 
-  if written_ok then
-  begin
-    if deletefile(filen2) then
-      result:=renamefile(filename_tmp,filen2);
-  end;
+ if written_ok then
+ begin
+   if deletefile(filen2) then
+     result:=renamefile(filename_tmp,filen2);
+ end;
 
-  if result=false then
-    deletefile(filename_tmp); {do not leave a stray .tmp next to the image files}
+ if result=false then
+   deletefile(filename_tmp); {do not leave a stray .tmp next to the image files}
 end;
 
 
-function save_fits_tiff_secure(img : Timage_array; memo: tstrings; filen2:string; bitpix:integer): boolean;
+
+
+function save_fits_tiff_secure(img : Timage_array; memo: tstrings; head:theader; filen2:string): boolean;
 var
   filename_tmp: string;
 begin
   if fits_file_name(filen2) then
-    result:=savefits_update_header(memo,filen2)
+    result:=savefits_update_header(memo,head,filen2)
   else
   begin //tiff
     result:=false;{assume failure}
     filename_tmp:=changeFileExt(filen2,'.tmp');{new file will be first written to this file}
-    if save_tiff_new(img,filename_tmp, memo.text,bitpix,false {flip H},false {flip V}, true{overwrite}, 1 {compression}) then //success, save to TIFF file
+    if save_tiff_new(img,filename_tmp, memo.text,head.bitpix,false {flip H},false {flip V}, true{overwrite}, 1 {compression}) then //success, save to TIFF file
     begin
       if deletefile(filen2) then
       result:=renamefile(filename_tmp,filen2);
@@ -9770,17 +9845,10 @@ begin
 
       stackmenu1.photometry_calibrate1.checked:= Sett.ReadBool('stack','calibration',false);//photometry tab calibration
 
-      dum:=Sett.ReadString('stack','sigma_decolour',''); if dum<>'' then stackmenu1.sigma_decolour1.text:=dum;
       dum:=Sett.ReadString('stack','sd_factor_list',''); if dum<>'' then stackmenu1.sd_factor_list1.text:=dum;
 
       dum:=Sett.ReadString('stack','noisefilter_blur',''); if dum<>'' then stackmenu1.noisefilter_blur1.text:=dum;
       dum:=Sett.ReadString('stack','noisefilter_sd',''); if dum<>'' then stackmenu1.noisefilter_sd1.text:=dum;
-
-      c:=Sett.ReadInteger('stack','hue_fuzziness',987654321); if c<>987654321 then stackmenu1.hue_fuzziness1.position:=c;
-      c:=Sett.ReadInteger('stack','saturation_tolerance',987654321);  if c<>987654321 then stackmenu1.saturation_tolerance1.position:=c;
-      stackmenu1.blend1.checked:= Sett.ReadBool('stack','blend',true);
-
-      c:=Sett.ReadInteger('stack','sample_size',987654321);if c<>987654321 then stackmenu1.sample_size1.itemindex:=c;
 
       dum:=Sett.ReadString('stack','usm_amount',''); if dum<>'' then stackmenu1.unsharp_edit_amount1.text:=dum;
       dum:=Sett.ReadString('stack','usm_radius',''); if dum<>'' then stackmenu1.unsharp_edit_radius1.text:=dum;
@@ -9792,8 +9860,10 @@ begin
       dum:=Sett.ReadString('stack','contour_gaus',''); if dum<>'' then stackmenu1.contour_gaussian1.text:=dum;
       dum:=Sett.ReadString('stack','contour_sd',''); if dum<>'' then stackmenu1.contour_sigma1.text:=dum;
       dum:=Sett.ReadString('stack','contour_grid',''); if dum<>'' then stackmenu1.detection_grid1.text:=dum;
-      groupsizeStr:=Sett.ReadString('stack','groupsize','');
 
+      c:=Sett.ReadInteger('stack','vizier',0); stackmenu1.vizier_server1.itemindex:=c;
+      c:=Sett.ReadInteger('stack','simbad',0); stackmenu1.simbad_server1.itemindex:=c;
+      dum:=Sett.ReadString('stack','timeout',''); stackmenu1.simbad_server1.itemindex:=c;
 
 
       obscode:=Sett.ReadString('aavso','obscode',''); {photometry}
@@ -10205,21 +10275,14 @@ begin
       sett.writestring('stack','saturation',stackmenu1.saturation_level1.text);
 
       sett.WriteBool('stack','calibration', stackmenu1.photometry_calibrate1.checked);//photometry tab
-      sett.writestring('stack','sigma_decolour',stackmenu1.sigma_decolour1.text);
 
       sett.writestring('stack','sd_factor_list',stackmenu1.sd_factor_list1.text);
       sett.writestring('stack','noisefilter_blur',stackmenu1.noisefilter_blur1.text);
       sett.writestring('stack','noisefilter_sd',stackmenu1.noisefilter_sd1.text);
 
-      sett.writeInteger('stack','hue_fuzziness',stackmenu1.hue_fuzziness1.position);
-      sett.writeInteger('stack','saturation_tolerance',stackmenu1.saturation_tolerance1.position);
-      sett.WriteBool('stack','blend', stackmenu1.blend1.checked);
-
       sett.writestring('stack','usm_amount',stackmenu1.unsharp_edit_amount1.text);
       sett.writestring('stack','usm_radius',stackmenu1.unsharp_edit_radius1.text);
       sett.writestring('stack','usm_thresh',stackmenu1.unsharp_edit_threshold1.text);
-
-      sett.writeInteger('stack','sample_size',stackmenu1.sample_size1.itemindex);
 
       sett.writeInteger('stack','video_index',video_index);
       sett.writestring('stack','frame_rate',frame_rate);
@@ -10228,6 +10291,10 @@ begin
       sett.writestring('stack','contour_sd',stackmenu1.contour_sigma1.text);
       sett.writestring('stack','contour_grid',stackmenu1.detection_grid1.text);
       sett.writestring('stack','groupsize',groupsizeStr);//stacking in tab photmetry
+
+      sett.writeInteger('stack','vizier',stackmenu1.vizier_server1.itemindex);
+      sett.writeInteger('stack','simbad',stackmenu1.simbad_server1.itemindex);
+
 
       sett.writestring('aavso','obscode',obscode);
       sett.writeInteger('aavso','delim_pos',delim_pos);
@@ -10586,7 +10653,7 @@ begin
 
           if tilt<100 then //success. Tilt= is added to memox in function CCDinspector
           begin
-            if save_fits_tiff_secure(img_temp,memox,filename2,headx.bitpix)=false then {guarantee no file is lost}
+            if save_fits_tiff_secure(img_temp,memox,headx,filename2)=false then {guarantee no file is lost}
             begin
               ShowMessage('Write error !!' + filename2);
               Screen.Cursor:=crDefault;
@@ -12725,7 +12792,7 @@ begin
           remove_key(mainform1.memo1.lines,'SITELAT =',true{all});
           remove_key(mainform1.memo1.lines,'SITELONG=',true{all});
 
-          if save_fits_tiff_secure(img_loaded,mainform1.memo1.lines,filename2,head.bitpix)=false then
+          if save_fits_tiff_secure(img_loaded,mainform1.memo1.lines,head ,filename2)=false then
           begin
             ShowMessage('Write error !!' + filename2);
             Screen.Cursor:=crDefault;
@@ -12879,7 +12946,6 @@ var
   hfd1,star_fwhm,snr,flux,xc,yc,detection_level,hfd_min,adu_e  : double;
   img_sa : Timage_array;
   saturation_level : single;
-
 begin
 
   SetLength(stars,5,5000);{set array length}
@@ -13236,14 +13302,17 @@ procedure Tmainform1.annotate_with_measured_magnitudes1Click(Sender: TObject);
 var
   size, i, starX, starY,magn,fontsize,text_height,text_width,dum,formalism    : integer;
   Fliphorizontal, Flipvertical  : boolean;
-  magnitude,raM,decM,v,b,rc,ic,sg,sr,si,g,bp,rp : double;
-
+  magnitude,raM,decM,v,b,rc,ic,sg,sr,si,g,bp,rp: double;
+  source_id                                    : int64;
   stars : Tstar_list;
   subframe : boolean;
   report,rastr,decstr : string;
+  local_database : boolean;
 begin
   if head.naxis=0 then exit; {file loaded?}
   Screen.Cursor:=crHourglass;{$IfDef Darwin}{$else}application.processmessages;{$endif}// Show hourglass cursor, processmessages is for Linux. Note in MacOS processmessages disturbs events keypress for lv_left, lv_right key
+
+  Clipboard.AsText:='Working...';
 
   subframe:=(sender=export_star_info1); //report. full frame or sub section
   formalism:=mainform1.Polynomial1.itemindex;
@@ -13274,32 +13343,44 @@ begin
   mainform1.image1.Canvas.Pen.Color := clred;
   mainform1.image1.Canvas.Pen.mode := pmXor;
 
+  local_database:=pos('On',stackmenu1.reference_database1.text)=0; //local database
 
   if subframe then //report
   begin
-    if head.magn_limit>gaia_magn_limit then //go deeper
-      if read_stars_online(head.ra0,head.dec0,(pi/180)*min(180,max(head.height,head.width)*abs(head.cdelt2)), head.magn_limit+1.0 {max_magnitude, one magnitude extra})= false then
-       begin
-         memo2_message('Error. failure accessing Vizier for Gaia star database!');
-          Clipboard.AsText:='Error. failure accessing Vizier for Gaia star database!';
-         Screen.Cursor:=crDefault;
-         exit;
-       end;
-
-
 
 
     if startX>stopX then begin dum:=stopX; stopX:=startX; startX:=dum; end;{swap}
     if startY>stopY then begin dum:=stopY; stopY:=startY; startY:=dum; end;
+    if local_database then
+      report:='Local reference database selected. See tab photometry "Gaia comp. star='+stackmenu1.reference_database1.text+'".'+#10
+    else
+      report:='Online reference database selected. See tab photometry "Gaia comp. star='+stackmenu1.reference_database1.text+'". Select local to speed up.'+#10;
+
     measure_magnitudes(img_loaded,head,14,startX,startY,stopX,stopY,false{histogram update},true {deep},stars);
-    report:=magn_limit_str+#10;
+    report:=report+magn_limit_str+#10;
     report:=report+'Passband filter used: '+head.filter_name+#10;
     report:=report+'Passband database='+head.passband_database+#10;
     report:=report+'Magnitudes are only valid if passband filter and passband database are compatible. E.g. CV=BP, G=V, R=R, B=B.'+#10;
-    report:=report+'Option 1) Select in tab photometry a local database and in tab alignment the local database (standard=BP or V50=V)'+#10;
-    report:=report+'Option 2) Select an online database in tab photometry.'+#10+#10;
-    report:=report+'Saturated stars are excluded to avoid photometric errors. For photometry purposes ignore stars with a low SNR value (SNR<30).'+#10+#10;
-    report:=report+'fitsX'+#9+'fitsY'+#9+'HFD'+#9+'α[°]'+#9+'δ[°]'+#9+'ADU'+#9+'SNR'+#9+'Magn_measured'+#9+'|'+#9+'Gaia-V'+#9+'Gaia-B'+#9+'Gaia-R'+#9+'Gaia-SG'+#9+'Gaia-SR'+#9+'Gaia-SI'+#9+'Gaia-G'+#9+'Gaia-BP'+#9+'Gaia-RP'+#10;
+    report:=report+'Saturated stars are excluded to avoid photometric errors. For photometry purposes ignore stars with a low SNR value (SNR<30).'+#10;
+
+    if local_database then
+    begin
+      report:=report+#10;
+      report:=report+'fitsX'+#9+'fitsY'+#9+'HFD'+#9+'α[°]'+#9+'δ[°]'+#9+'ADU'+#9+'SNR'+#9+head.filter_name+'_magn'+#10;
+    end
+    else
+    begin
+      if head.magn_limit>gaia_magn_limit then //go deeper
+        if read_stars_online(head.ra0,head.dec0,(pi/180)*min(180,max(head.height,head.width)*abs(head.cdelt2)), head.magn_limit+1.0 {max_magnitude, one magnitude extra})= false then
+         begin
+           memo2_message('Error. failure accessing Vizier for Gaia star database!');
+            Clipboard.AsText:='Error. failure accessing Vizier for Gaia star database!';
+           Screen.Cursor:=crDefault;
+           exit;
+         end;
+      report:=report+'All reported Gaia magnitudes except Gaia-G, Gaia-BP, Gaia-RP are transformed values using the documentated transformation factors.'+#10+#10;
+      report:=report+'fitsX'+#9+'fitsY'+#9+'HFD'+#9+'α[°]'+#9+'δ[°]'+#9+'ADU'+#9+'SNR'+#9+head.filter_name+'_magn'+#9+'|'+#9+'Gaia-V'+#9+'Gaia-B'+#9+'Gaia-Rc'+#9+'Gaia-Ic'+#9+'Gaia-SG'+#9+'Gaia-SR'+#9+'Gaia-SI'+#9+'Gaia-G'+#9+'Gaia-BP'+#9+'Gaia-RP'+#9+'Source_id'#10;
+    end;
   end
   else
     measure_magnitudes(img_loaded,head,14,0,0,head.width-1,head.height-1,false{histogram update},true {deep},stars);
@@ -13333,11 +13414,16 @@ begin
         rastr:=floattostrF(raM*180/pi,FFfixed,9,6);
         decstr:=floattostrF(decM*180/pi,FFfixed,9,6);
 
-        report_one_star_magnitudes(raM,decM, {out} b,v,rc,ic,sg,sr,si,g,bp,rp ); //report the database magnitudes for a specfic position. Not efficient but simple
+        report:=report+floattostrF(1+stars[0,i],FFfixed,6,2)+#9+floattostrF(1+stars[1,i],FFfixed,6,2)+#9+floattostrF(stars[2,i],FFfixed,5,3)+#9+rastr+#9+decstr+#9+floattostrF(1+stars[3,i],FFfixed,8,0)+#9+floattostrF(stars[4,i]{SNR},FFfixed,5,0)+#9+floattostrF(magnitude,FFfixed,5,3);
 
-        report:=report+floattostrF(1+stars[0,i],FFfixed,6,2)+#9+floattostrF(1+stars[1,i],FFfixed,6,2)+#9+floattostrF(stars[2,i],FFfixed,5,3)+#9+rastr+#9+decstr+#9+floattostrF(1+stars[3,i],FFfixed,8,0)+#9+floattostrF(stars[4,i]{SNR},FFfixed,5,0)+#9+floattostrF(magnitude,FFfixed,5,3)+#9+'|'
-                      +#9+floattostrF(v,FFfixed,5,3)+#9+floattostrF(b,FFfixed,5,3)+#9+floattostrF(rc,FFfixed,5,3)+#9+floattostrF(ic,FFfixed,5,3)+#9+floattostrF(sg,FFfixed,5,3)+#9+floattostrF(sr,FFfixed,5,3)+#9+floattostrF(si,FFfixed,5,3)
-                      +#9+floattostrF(g,FFfixed,5,3)+#9+floattostrF(bp,FFfixed,5,3)+#9+floattostrF(rp,FFfixed,5,3)+ #10;
+        if local_database=false then
+        begin
+          report_one_star_magnitudes(raM,decM, {out} b,v,rc,ic,sg,sr,si,g,bp,rp,source_id); //report the database magnitudes for a specfic position. Not efficient but simple
+          report:=report+#9+'|'+#9+floattostrF(v,FFfixed,5,3)+#9+floattostrF(b,FFfixed,5,3)+#9+floattostrF(rc,FFfixed,5,3)+#9+floattostrF(ic,FFfixed,5,3)+#9+floattostrF(sg,FFfixed,5,3)+#9+floattostrF(sr,FFfixed,5,3)+#9+floattostrF(si,FFfixed,5,3)
+                               +#9+floattostrF(g,FFfixed,5,3)+#9+floattostrF(bp,FFfixed,5,3)+#9+floattostrF(rp,FFfixed,5,3)+#9+floattostrF(source_id,FFfixed,0,0)+#10;
+        end
+        else
+          report:=report+#10;
       end;
     end;
   end
@@ -13363,8 +13449,6 @@ begin
   begin// to Clipboard
     Clipboard.AsText:=report;
   end;
-
-  stars:=nil;
 
   Screen.Cursor:=crDefault;
 end;
@@ -13438,7 +13522,7 @@ begin
             else
             begin
               plot_mpcorb(strtoint(maxcount_asteroid),strtofloat2(maxmag_asteroid),true {add annotations},false);
-              if save_fits_tiff_secure(img_loaded,mainform1.memo1.lines,filename2,head.bitpix)=false then {guarantee no file is lost}
+              if save_fits_tiff_secure(img_loaded,mainform1.memo1.lines,head, filename2)=false then {guarantee no file is lost}
               begin
                 ShowMessage('Write error !!' + filename2);
                 Screen.Cursor:=crDefault;
@@ -13675,7 +13759,7 @@ begin
         update_float(mainform1.memo1.lines,'CD1_2   =',' / CD matrix to convert (x,y) to (Ra, Dec)        ',false ,head.cd1_2);
         update_float(mainform1.memo1.lines,'CD2_1   =',' / CD matrix to convert (x,y) to (Ra, Dec)        ',false ,head.cd2_1);
         update_float(mainform1.memo1.lines,'CD2_2   =',' / CD matrix to convert (x,y) to (Ra, Dec)        ',false ,head.cd2_2);
-        if a_order>0 then remove_solution(true {keep wcs});//remove SIP
+        if a_order>0 then remove_solution(mainform1.memo1.lines,head,true {keep wcs});//remove SIP
       end;
 
       head.XBINNING:=head.XBINNING/ratio;
@@ -14722,8 +14806,8 @@ end;
 //  data: longword;
 //begin
 
-//  remove_key(mainform1.memo1.lines,'NAXIS1  =',true{one});     {this will damge the header}
-//  remove_key(mainform1.memo1.lines,'NAXIS2  =',true{one});
+//  remove_key(mainform1.memo1.lines,'NAXIS1  =',false{one});     {this will damage the header}
+//  remove_key(mainform1.memo1.lines,'NAXIS2  =',false{one});
 //  update_integer(mainform1.memo1.lines,'NAXIS   =',' / Minimal header                                 ' ,0);{2 for mono, 3 for colour}
 //  update_integer(mainform1.memo1.lines,'BITPIX  =',' /                                                ' ,8    );
 
@@ -15102,7 +15186,7 @@ begin
             if hasoption('update') then
             begin
               if ((fits_file_name(filename2)) or (tiff_file_name(filename2))) then
-                wresult:=save_fits_tiff_secure(img_loaded,mainform1.memo1.lines,filename2,head.bitpix){guarantee no file is lost}
+                wresult:=save_fits_tiff_secure(img_loaded,mainform1.memo1.lines,head, filename2){guarantee no file is lost}
               else
               begin
                 head.bitpix:=16;
@@ -15111,13 +15195,13 @@ begin
 
               if wresult=false then //write error
               begin
-                 memo2_message('█ █ █ Error updating input file !! █ █ █');//qill be reported if -log is specified in command line
+                 memo2_message('█ █ █ Error updating input file !! █ █ █');//will be reported if -log is specified in command line
                  errorlevel:=34;{Error updating input file}
               end;
             end;
 
-            remove_key(mainform1.memo1.lines,'NAXIS1  =',true{one});
-            remove_key(mainform1.memo1.lines,'NAXIS2  =',true{one});
+            remove_key(mainform1.memo1.lines,'NAXIS1  =',false{one});
+            remove_key(mainform1.memo1.lines,'NAXIS2  =',false{one});
             update_integer(mainform1.memo1.lines,'NAXIS   =',' / Minimal header                                 ' ,0);{2 for mono, 3 for colour}
             if hasoption('wcs') then
               write_astronomy_wcs(ChangeFileExt(filename_output,'.wcs'))  {write WCS astronomy.net style}
@@ -15401,12 +15485,12 @@ begin
             if fits_file_name(filename2) then
             begin
               if image_changed=false then
-                success:=savefits_update_header(memox,filename2)
+                success:=savefits_update_header(memox,headx,filename2)
               else
                 success:=save_fits(img_temp,memox,headX,filename2,true);//image was updated by calibration.
             end
             else
-              success:=save_fits_tiff_secure(img_temp,memox,filename2,headX.bitpix);{guarantee no file is lost}
+              success:=save_fits_tiff_secure(img_temp,memox,headx,filename2);{guarantee no file is lost}
 
             if success=false then begin ShowMessage('Write error !!'+#10+#10 + filename2);Screen.Cursor:=crDefault; exit;end;
 
@@ -15615,7 +15699,18 @@ begin
      update_float(memo,'CD2_1   =',' / CD matrix to convert (x,y) to (Ra, Dec)        ',false ,head.cd2_1);
      update_float(memo,'CD2_2   =',' / CD matrix to convert (x,y) to (Ra, Dec)        ',false ,head.cd2_2);
 
-     if a_order>0 then remove_solution(true {keep wcs});//remove SIP
+     if a_order>0 then
+     begin
+
+       profiler_start;
+       remove_solution(memo,head,true {keep wcs});//remove SIP
+       profiler_log('OLD');
+       remove_solution(memo,head,true {keep wcs});//remove SIP
+       profiler_log('NEW');
+
+
+     end;
+
 
      //   Alternative method keeping the old center poistion. Images center outside the image causes problems for image selection in planetarium program
      //   if head.crpix1<>0 then begin head.crpix1:=head.crpix1-x1; update_float(memo,'CRPIX1  =',' / X of reference pixel                           ' ,head.crpix1);end;{adapt reference pixel of plate solution. Is no longer in the middle}
@@ -15889,24 +15984,6 @@ begin
     memo.free;
     memo2_message('Ready');
   end;//ok pressed
-end;
-
-procedure Tmainform1.MenuItem7Click(Sender: TObject);
-begin
-  if ((head.naxis3<>3) or (head.naxis=0)) then exit;
-  if  ((abs(stopX-startX)>2)and (abs(stopY-starty)>2)) then
-  begin
-    Screen.Cursor:=crHourglass;{$IfDef Darwin}{$else}application.processmessages;{$endif}// Show hourglass cursor, processmessages is for Linux. Note in MacOS processmessages disturbs events keypress for lv_left, lv_right key
-
-    backup_img;
-    local_color_smooth(img_loaded,startX,stopX,startY,stopY);
-
-    plot_image(mainform1.image1,false);
-    Screen.Cursor:=crDefault;
-  end{fits file}
-  else
-  application.messagebox(pchar('No area selected! Hold the right mouse button down while selecting an area.'),'',MB_OK);
-
 end;
 
 
@@ -16306,7 +16383,7 @@ begin
     copy_paste_shape:=0;//rectangle
     mess:='(▭)';
   end;
-  stackmenu1.area_set1.caption:='['+inttostr(areax1)+','+inttostr(areay1)+'], ['+inttostr(areax2)+','+inttostr(areay2)+'] '+mess;
+  memo2_message('area set: ['+inttostr(areax1)+','+inttostr(areay1)+'], ['+inttostr(areax2)+','+inttostr(areay2)+']');
 
   stackmenu1.center_position1.caption:='Center: '+inttostr((startX+stopX) div 2)+', '+inttostr((startY+stopY) div 2);
 end;
@@ -16331,7 +16408,7 @@ begin
   begin
     if ((head.crpix1<>0.5+centerxs) or (head.crpix2<>0.5+centerys)) then {reference is not center}
     begin  {to much hassle to fix. Just remove the solution}
-      remove_solution(true {keep wcs});
+      remove_solution(mainform1.memo1.lines,head,true {keep wcs});
     end;
     head.crota2:=fnmodulo(head.crota2+angle*flipped_image*flipped_view,360);
     head.crota1:=fnmodulo(head.crota1+angle*flipped_image*flipped_view,360);
@@ -16344,7 +16421,7 @@ begin
     update_float(mainform1.memo1.lines,'CD2_1   =',' / CD matrix to convert (x,y) to (Ra, Dec)        ',false ,head.cd2_1);
     update_float(mainform1.memo1.lines,'CD2_2   =',' / CD matrix to convert (x,y) to (Ra, Dec)        ',false ,head.cd2_2);
 
-    if a_order>0 then remove_solution(true {keep wcs});//remove SIP
+    if a_order>0 then remove_solution(mainform1.memo1.lines,head,true {keep wcs});//remove SIP
 
     update_float(mainform1.memo1.lines,'CRPIX1  =',' / X of reference pixel                           ',false ,head.crpix1);
     update_float(mainform1.memo1.lines,'CRPIX2  =',' / Y of reference pixel                           ',false ,head.crpix2);
@@ -16530,6 +16607,11 @@ var
         if pos('-',copy(regel,ra3+1,3))>0 then sign:=-1 else sign:=+1;
       end;
 begin
+  if length(info)<5 then
+  begin
+    memo2_message('█ █ █ █ █ █ Check internet connection or select an other Simbad server in tab settings █ █ █ █ █ █');
+    exit;
+  end;
   m:=0;//default unknown magnitude;
   slist := TStringList.Create;
   deepstring.clear;
@@ -16745,7 +16827,6 @@ begin
   mainform1.image1.Canvas.brush.Style:=bsClear;
 
   str(abs(object_decM*180/pi) :3:10,dec8);
-  if object_decM>=0 then sgn:='+'  else sgn:='-';
   if object_decM>=0 then sgn:='%2B'{+}  else sgn:='%2D'{-} ;
 
   str(abs(object_raM*180/pi) :3:10,ra8);
@@ -16754,7 +16835,8 @@ begin
   begin
     x1:=(stopX+startX) div 2;
     y1:=(stopY+startY) div 2;
-    url:='http://simbad.u-strasbg.fr/simbad/sim-sam?submit=submit+query&maxObject=1000&Criteria=(maintype!=*)'+'%26+region(box,'+ra8+sgn+dec8+',+'+floattostr4(ang_w)+'s+'+floattostr4(ang_h)+'s)&OutputMode=LIST&output.format=ASCII';
+    url:=stackmenu1.simbad_server1.text+'/simbad/sim-sam?submit=submit+query&maxObject=1000&Criteria=(maintype!=*)'+'%26+region(box,'+ra8+sgn+dec8+',+'+floattostr4(ang_w)+'s+'+floattostr4(ang_h)+'s)&OutputMode=LIST&output.format=ASCII';
+ //   url:='http://simbad.u-strasbg.fr/simbad/sim-sam?submit=submit+query&maxObject=1000&Criteria=(maintype!=*)'+'%26+region(box,'+ra8+sgn+dec8+',+'+floattostr4(ang_w)+'s+'+floattostr4(ang_h)+'s)&OutputMode=LIST&output.format=ASCII';
     plot_simbad(get_http(url));
     Screen.Cursor:=crDefault;
     exit;
@@ -16768,7 +16850,8 @@ begin
 
     x1:=(stopX+startX) div 2;
     y1:=(stopY+startY) div 2;
-    url:='http://vizier.u-strasbg.fr/viz-bin/asu-txt?-source=I/355/Gaiadr3&-out=RA_ICRS,DE_ICRS,Gmag,BPmag,RPmag&-c='+ra8+sgn+dec8+window_size+'&-out.max=10000&Gmag=<'+trim(annotation_magn);
+    url:=stackmenu1.vizier_server1.text+'/viz-bin/asu-txt?-source=I/355/Gaiadr3&-out=RA_ICRS,DE_ICRS,Gmag,BPmag,RPmag&-c='+ra8+sgn+dec8+window_size+'&-out.max=10000&Gmag=%3C'+trim(annotation_magn); //send < as %3C
+//    url:='http://vizier.u-strasbg.fr/viz-bin/asu-txt?-source=I/355/Gaiadr3&-out=RA_ICRS,DE_ICRS,Gmag,BPmag,RPmag&-c='+ra8+sgn+dec8+window_size+'&-out.max=10000&Gmag=%3C'+trim(annotation_magn); //send < as %3C
     plot_vizier(get_http(url),magn_type);
     Screen.Cursor:=crDefault;
     exit;
@@ -16779,7 +16862,8 @@ begin
   begin
     x1:=(stopX+startX) div 2;
     y1:=(stopY+startY) div 2;
-    url:='http://simbad.u-strasbg.fr/simbad/sim-sam?submit=submit+query&maxObject=1000&Criteria=(maintype='+maintype+')'+'%26+region(box,'+ra8+sgn+dec8+',+'+floattostr4(ang_w)+'s+'+floattostr4(ang_h)+'s)&OutputMode=LIST&output.format=ASCII';
+    url:=stackmenu1.simbad_server1.text+'/simbad/sim-sam?submit=submit+query&maxObject=1000&Criteria=(maintype='+maintype+')'+'%26+region(box,'+ra8+sgn+dec8+',+'+floattostr4(ang_w)+'s+'+floattostr4(ang_h)+'s)&OutputMode=LIST&output.format=ASCII';
+//    url:='http://simbad.u-strasbg.fr/simbad/sim-sam?submit=submit+query&maxObject=1000&Criteria=(maintype='+maintype+')'+'%26+region(box,'+ra8+sgn+dec8+',+'+floattostr4(ang_w)+'s+'+floattostr4(ang_h)+'s)&OutputMode=LIST&output.format=ASCII';
     plot_simbad(get_http(url));
     Screen.Cursor:=crDefault;
     exit;
@@ -16790,7 +16874,9 @@ begin
   begin
     x1:=(stopX+startX) div 2;
     y1:=(stopY+startY) div 2;
-    url:='http://simbad.u-strasbg.fr/simbad/sim-sam?submit=submit+query&maxObject=1000&Criteria=(maintype=*)'+'%26+region(box,'+ra8+sgn+dec8+',+'+floattostr4(ang_w)+'s+'+floattostr4(ang_h)+'s)&OutputMode=LIST&output.format=ASCII';
+
+    url:=stackmenu1.simbad_server1.text+'/simbad/sim-sam?submit=submit+query&maxObject=1000&Criteria=(maintype=*)'+'%26+region(box,'+ra8+sgn+dec8+',+'+floattostr4(ang_w)+'s+'+floattostr4(ang_h)+'s)&OutputMode=LIST&output.format=ASCII';
+//    url:='http://simbad.u-strasbg.fr/simbad/sim-sam?submit=submit+query&maxObject=1000&Criteria=(maintype=*)'+'%26+region(box,'+ra8+sgn+dec8+',+'+floattostr4(ang_w)+'s+'+floattostr4(ang_h)+'s)&OutputMode=LIST&output.format=ASCII';
 //    http://simbad.u-strasbg.fr/simbad/sim-sam?submit=submit+query&maxObject=1000&Criteria=(Vmag<15+|+Bmag<15+)%26+region(box,60.2175d%2B25.5763d,+32.3592m+38.5229m)&OutputMode=LIST&output.format=ASCII'
     plot_simbad(get_http(url));
     Screen.Cursor:=crDefault;
@@ -16801,7 +16887,10 @@ begin
   if sender=mainform1.gaia_star_position1 then //Browser Gaia stars
   begin
     plot_the_annotation(stopX+1,stopY+1,startX+1,startY+1,0,'');{rectangle, +1 to fits coordinates}
-    url:='http://vizier.u-strasbg.fr/viz-bin/asu-txt?-source=I/355/Gaiadr3&-out=Source,RA_ICRS,DE_ICRS,Plx,pmRA,pmDE,Gmag,BPmag,RPmag&-c='+ra8+sgn+dec8+window_size+'&-out.max=300&Gmag=<23';
+
+    url:=stackmenu1.vizier_server1.text+'/viz-bin/asu-txt?-source=I/355/Gaiadr3&-out=Source,RA_ICRS,DE_ICRS,Plx,pmRA,pmDE,Gmag,BPmag,RPmag&-c='+ra8+sgn+dec8+window_size+'&-out.max=300&Gmag=%3C23'; //send < as %3C
+    //url:='http://vizier.u-strasbg.fr/viz-bin/asu-txt?-source=I/355/Gaiadr3&-out=Source,RA_ICRS,DE_ICRS,Plx,pmRA,pmDE,Gmag,BPmag,RPmag&-c='+ra8+sgn+dec8+window_size+'&-out.max=300&Gmag=%3C23'; //send < as %3C
+
     //http://vizier.u-strasbg.fr/viz-bin/asu-txt?-source=I/355/Gaiadr3&-out=Source,RA_ICRS,DE_ICRS,pmRA,pmDE,Gmag,BPmag,RPmag&-c=86.5812345-10.3456,bm=1x1&-out.max=1000000&BPmag=%3C21.5
     //http://vizier.u-strasbg.fr/viz-bin/asu-txt?-source=I/355/Gaiadr3&-out=Source,RA_ICRS,DE_ICRS,pmRA,pmDE,Gmag,BPmag,RPmag&-c=86.5812345-10.3456,bm=2x2&-out.max=1000000&BPmag=%3C21.5
   end
@@ -16813,7 +16902,9 @@ begin
     x1:=(stopX+startX) div 2;
     y1:=(stopY+startY) div 2;
     plot_the_circle(x1-radius,y1-radius,x1+radius,y1+radius);
-    url:='http://simbad.u-strasbg.fr/simbad/sim-coo?Radius.unit=arcsec&Radius='+floattostr6(max(ang_w,ang_h)/2)+'&Coord='+ra8+'d'+sgn+dec8+'d&OutputMode=LIST&output.format=HTML';
+
+    url:=stackmenu1.simbad_server1.text+'/simbad/sim-coo?Radius.unit=arcsec&Radius='+floattostr6(max(ang_w,ang_h)/2)+'&Coord='+ra8+'d'+sgn+dec8+'d&OutputMode=LIST&output.format=HTML';
+//  url:='http://simbad.u-strasbg.fr/simbad/sim-coo?Radius.unit=arcsec&Radius='+floattostr6(max(ang_w,ang_h)/2)+'&Coord='+ra8+'d'+sgn+dec8+'d&OutputMode=LIST&output.format=HTML';
     //  url:='http://simbad.u-strasbg.fr/simbad/sim-coo?Radius.unit=arcsec&Radius=0.4692&Coord=195.1060d28.1998d
   end
   else
@@ -17022,10 +17113,10 @@ begin
   begin
     Screen.Cursor:=crhandpoint;
 
-    if ((head.naxis3=3) and (stackmenu1.pagecontrol1.tabindex=13) {pixelmath 1}) then {for colour replace function}
-    begin
-      sample(startX,startY);
-    end;
+//    if ((head.naxis3=3) and (stackmenu1.pagecontrol1.tabindex=13) {pixelmath 1}) then {for colour replace function}
+//    begin
+//      sample(startX,startY);
+//    end;
 
     if copy_paste then {paste copied image part}
     begin
@@ -18591,13 +18682,13 @@ begin
     new_to_old_WCS(head);{convert new style FITS to old style, calculate crota1,crota2,cdelt1,cdelt2}
 
     mainform1.Memo1.Lines.BeginUpdate;
-    remove_solution(true {keep wcs});
+    remove_solution(mainform1.memo1.lines,head,true {keep wcs});
     update_float(mainform1.memo1.lines,'CD1_1   =',' / CD matrix to convert (x,y) to (Ra, Dec)        ',false ,head.cd1_1);
     update_float(mainform1.memo1.lines,'CD1_2   =',' / CD matrix to convert (x,y) to (Ra, Dec)        ',false ,head.cd1_2);
     update_float(mainform1.memo1.lines,'CD2_1   =',' / CD matrix to convert (x,y) to (Ra, Dec)        ',false ,head.cd2_1);
     update_float(mainform1.memo1.lines,'CD2_2   =',' / CD matrix to convert (x,y) to (Ra, Dec)        ',false ,head.cd2_2);
 
-    if a_order>0 then remove_solution(true {keep wcs});//remove SIP
+    if a_order>0 then remove_solution(mainform1.memo1.lines,head,true {keep wcs});//remove SIP
 
     update_float(mainform1.memo1.lines,'CDELT1  =',' / X pixel size (deg)                             ',false ,head.cdelt1);
     update_float(mainform1.memo1.lines,'CDELT2  =',' / Y pixel size (deg)                             ',false ,head.cdelt2);
@@ -18643,8 +18734,8 @@ end;
 
 procedure local_color_smooth(var img : timage_array; startX,stopX,startY,stopY: integer);//local color smooth
 var
-  fitsX,fitsY,dum,k,counter            : integer;
-  flux,center_x,center_y,a,b,rgb, lumr : single;
+  fitsX,fitsY,dum,k,counter, startx2,stopX2,startY2,stopY2,deltaX,deltaY   : integer;
+  flux,center_x,center_y,a,b,rgb, lumr, radius, a2,b2                      : single;
   colour,median : array[0..2] of single;
   bk  : array of double;
 begin
@@ -18657,27 +18748,40 @@ begin
 
   center_x:=(startx+stopX)/2;
   center_y:=(startY+stopY)/2;
-  a:=(stopX-1-startx)/2;
-  b:=(stopY-1-startY)/2;
+  a:=(stopX-1-startx)*0.5;
+  b:=(stopY-1-startY)*0.5;
 
+
+  deltaX:=(stopX-startX) div 2;
+  deltaY:=(stopY-startY) div 2;
+  startX2:=max(0,startX - deltaX);//double distance from centerX
+  startY2:=max(0,startY - deltaY);
+  stopX2:=min(stopX+deltaX,high(img[0,0]));
+  stopY2:=min(stopY+deltaY,high(img[0]));
+  a2:=a*2;
+  b2:=b*2;
   //calculate median background
-  for k:=0 to length(img)-1 do {do all colors}
+  for k:=0 to length(img)-1 do //do all colors
   begin
     counter:=0;
     bk:=nil;//free memory to prevent resize
-    setlength(bk,abs((stopx-startx)*(stopy-starty)));
-    for fitsY:=startY to stopY-1 do
-    for fitsX:=startX to stopX-1 do
+    setlength(bk,abs((stopx2-startx2)*(stopy2-starty2)));
+    for fitsY:=startY2 to stopY2-1 do
+    for fitsX:=startX2 to stopX2-1 do
     begin
-      if sqr(fitsX-center_X)/sqr(a) +sqr(fitsY-center_Y)/sqr(b)>1 then // standard equation of the ellipse, out side ellipse
+      radius:=sqr(fitsX-center_X)/sqr(a2) +sqr(fitsY-center_Y)/sqr(b2);
+      if((radius>=1) and (radius<=1.1)) then // standard equation of the ellipse, out side ellipse. Here twice the size of the star
       begin
          bk[counter]:=img[k,fitsY,fitsX];
          counter:=counter+1;
       end;
     end;
     median[k]:=smedian(bk,counter);
-    if counter=0 then exit;
+    if counter=0 then
+     exit;
   end;
+
+  //memo2_message(inttostr(counter) + ' pixels');
 
   //sum colour flux
   colour[0]:=0;
@@ -18686,7 +18790,7 @@ begin
   for fitsY:=startY to stopY-1 do
   for fitsX:=startX to stopX-1 do
   begin
-    if sqr(fitsX-center_X)/sqr(a) +sqr(fitsY-center_Y)/sqr(b)<1 then // standard equation of the ellipse, within the ellipse
+    if sqr(fitsX-center_X)/sqr(a) +sqr(fitsY-center_Y)/sqr(b)<1 then // standard equation of the ellipse, within the ellipse.
     begin
       for k:=0 to length(img)-1 do {do all colors}
       begin
@@ -18713,6 +18817,8 @@ begin
 
     end;
   end;
+
+
 end;
 
 
@@ -19083,8 +19189,13 @@ begin
     else
     if idx=3 then
     begin
-      overwrite_all:=false;
-      save_fits_compressed(img_loaded,mainform1.memo1.lines,head,savedialog1.filename,overwrite_all);
+      if ((head.bitpix <> 16)  or (length(img_loaded) <> 1)) then
+        application.messagebox(pchar('Abort, can only save 16 bit images monochtome in compressed format!'), pchar('Compressed FITS'),MB_OK)
+      else
+      begin
+        overwrite_all:=false;
+        save_fits_compressed(img_loaded,mainform1.memo1.lines,head,savedialog1.filename,overwrite_all);
+      end;
     end
     else
     if idx=4 then
